@@ -1,0 +1,65 @@
+name: stayrent-lab05
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${DB_USER:?Set DB_USER in .env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      POSTGRES_DB: ${DB_NAME:?Set DB_NAME in .env}
+    ports:
+      - "127.0.0.1:${DB_HOST_PORT:?Set DB_HOST_PORT in .env}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    image: migrate/migrate:v4.18.1
+    environment:
+      DB_USER: ${DB_USER:?Set DB_USER in .env}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      DB_NAME: ${DB_NAME:?Set DB_NAME in .env}
+    volumes:
+      - ./migrations:/migrations:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        case "$$DB_USER" in ''|*[!a-zA-Z0-9_]*) echo 'Invalid DB_USER' >&2; exit 1;; esac
+        case "$$DB_NAME" in ''|*[!a-zA-Z0-9_]*) echo 'Invalid DB_NAME' >&2; exit 1;; esac
+        case "$$DB_PASSWORD" in ''|*[!a-zA-Z0-9]*) echo 'Invalid DB_PASSWORD' >&2; exit 1;; esac
+        exec migrate -path=/migrations -database "postgres://$$DB_USER:$$DB_PASSWORD@db:5432/$$DB_NAME?sslmode=disable" "$$@"
+      - migrate
+    command: ["up"]
+
+  app:
+    build: .
+    environment:
+      APP_NAME: ${APP_NAME:-StayRent REST API}
+      APP_ENV: ${APP_ENV:-development}
+      APP_VERSION: ${APP_VERSION:-1.0.0}
+      HTTP_HOST: 0.0.0.0
+      HTTP_PORT: ${HTTP_PORT:-8000}
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_USER: ${DB_USER:?Set DB_USER in .env}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      DB_NAME: ${DB_NAME:?Set DB_NAME in .env}
+      DB_MAX_CONNS: ${DB_MAX_CONNS:?Set DB_MAX_CONNS in .env}
+    ports:
+      - "127.0.0.1:${HTTP_PORT:-8000}:${HTTP_PORT:-8000}"
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  pgdata:

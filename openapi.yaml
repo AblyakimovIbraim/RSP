@@ -10,10 +10,18 @@ paths:
       tags: ["Health"]
       operationId: "getHealth"
       summary: "Проверка состояния приложения"
+      description: "Проверяет PostgreSQL запросом SELECT 1. Доступно также без префикса API."
+      servers: [{"url":"http://localhost:8000/api/v1"},{"url":"http://localhost:8000"}]
       security: []
       responses:
         "200":
-          description: "Приложение отвечает на запросы."
+          description: "Приложение и PostgreSQL доступны: status=pass, db=up."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/HealthResponse"
+        "503":
+          description: "PostgreSQL недоступна: status=fail, db=down."
           content:
             "application/json":
               schema:
@@ -492,12 +500,16 @@ components:
   schemas:
     HealthResponse:
       type: object
-      required: ["status", "app_name", "version", "environment", "uptime"]
+      required: ["status", "app_name", "version", "environment", "uptime", "db"]
       properties:
         status:
           type: string
-          enum: ["pass"]
+          enum: ["pass", "fail"]
           example: "pass"
+        db:
+          type: string
+          enum: ["up", "down"]
+          example: "up"
         app_name:
           type: string
           example: "StayRent REST API"
