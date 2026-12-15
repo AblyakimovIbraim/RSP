@@ -1,0 +1,262 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1314" height="785" viewBox="0 0 1314 785" role="img" aria-labelledby="title description">
+  <title id="title">StayRent — диаграмма сущностей и связей</title>
+  <desc id="description">Шесть таблиц с полями и ключами. Каждая связь соединяет одного обязательного родителя с нулём или несколькими дочерними строками.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth">
+      <path d="M0 0 L8 4 L0 8 Z" fill="#42607a"/>
+    </marker>
+    <style>
+      text { font-family: system-ui, 'Segoe UI', sans-serif; fill: #17314b }
+      .heading { font-size: 25px; font-weight: 700 }
+      .label { font-size: 17px; font-weight: 700 }
+      .detail { font-size: 14px; fill: #334d65 }
+      .edge { fill: none; stroke: #42607a; stroke-width: 1.7 }
+      .node { fill: #fff; stroke: #7993ad; stroke-width: 1.3 }
+      .card { fill: #fff; stroke: #7993ad; stroke-width: 1.3 }
+      .band { fill: #dceaf8 }
+      .field { font: 14px Consolas, monospace }
+      .tag { font-size: 12px; font-weight: 700 }
+    </style>
+  </defs>
+  <rect width="100%" height="100%" fill="#f3f7fc"/>
+  <text x="40" y="42" class="heading">StayRent · ERD</text>
+  <text x="40" y="69" class="detail">Все поля NOT NULL · PK — первичный ключ · FK — внешний ключ · UK — уникальность</text>
+  <g data-edge="users properties host_id">
+    <title>users.id → properties.host_id</title>
+    <path d="M380 154 H487" class="edge" marker-end="url(#arrow)"/>
+    <text x="390" y="142" class="tag">1</text>
+    <text x="454" y="142" class="tag">0..N</text>
+  </g>
+  <g data-edge="property_types properties property_type_id">
+    <title>property_types.id → properties.property_type_id</title>
+    <path d="M934 154 H827" class="edge" marker-end="url(#arrow)"/>
+    <text x="911" y="142" class="tag">1</text>
+    <text x="837" y="142" class="tag">0..N</text>
+  </g>
+  <g data-edge="users bookings guest_id">
+    <title>users.id → bookings.guest_id</title>
+    <path d="M156 264 V496" class="edge" marker-end="url(#arrow)"/>
+    <text x="167" y="284" class="tag">1</text>
+    <text x="167" y="483" class="tag">0..N</text>
+  </g>
+  <g data-edge="properties bookings property_id">
+    <title>properties.id → bookings.property_id</title>
+    <path d="M548 374 V420 H333 V496" class="edge" marker-end="url(#arrow)"/>
+    <text x="557" y="394" class="tag">1</text>
+    <text x="344" y="483" class="tag">0..N</text>
+  </g>
+  <g data-edge="properties price_overrides property_id">
+    <title>properties.id → price_overrides.property_id</title>
+    <path d="M643 374 V496" class="edge" marker-end="url(#arrow)"/>
+    <text x="653" y="394" class="tag">1</text>
+    <text x="653" y="483" class="tag">0..N</text>
+  </g>
+  <g data-edge="properties availability_blocks property_id">
+    <title>properties.id → availability_blocks.property_id</title>
+    <path d="M761 374 V420 H1002 V496" class="edge" marker-end="url(#arrow)"/>
+    <text x="771" y="394" class="tag">1</text>
+    <text x="1013" y="483" class="tag">0..N</text>
+  </g>
+  <g id="users" transform="translate(40 96)">
+    <rect width="340" height="168" rx="10" class="card"/>
+    <path d="M10 1 H330 Q339 1 339 10 V39 H1 V10 Q1 1 10 1 Z" class="band"/>
+    <text x="14" y="26" class="label">users</text>
+    <g data-field="id" data-type="bigint" data-key="PK">
+      <text x="14" y="61" class="field">id</text>
+      <text x="200" y="61" class="field">bigint</text>
+      <text x="304" y="61" class="tag">PK</text>
+    </g>
+    <g data-field="email" data-type="text" data-key="UNIQUE">
+      <text x="14" y="83" class="field">email</text>
+      <text x="200" y="83" class="field">text</text>
+      <text x="304" y="83" class="tag">UK</text>
+    </g>
+    <g data-field="password_hash" data-type="text" data-key="">
+      <text x="14" y="105" class="field">password_hash</text>
+      <text x="200" y="105" class="field">text</text>
+
+    </g>
+    <g data-field="display_name" data-type="text" data-key="">
+      <text x="14" y="127" class="field">display_name</text>
+      <text x="200" y="127" class="field">text</text>
+
+    </g>
+    <g data-field="role" data-type="text" data-key="">
+      <text x="14" y="149" class="field">role</text>
+      <text x="200" y="149" class="field">text</text>
+
+    </g>
+  </g>
+  <g id="property_types" transform="translate(934 96)">
+    <rect width="340" height="102" rx="10" class="card"/>
+    <path d="M10 1 H330 Q339 1 339 10 V39 H1 V10 Q1 1 10 1 Z" class="band"/>
+    <text x="14" y="26" class="label">property_types</text>
+    <g data-field="id" data-type="bigint" data-key="PK">
+      <text x="14" y="61" class="field">id</text>
+      <text x="200" y="61" class="field">bigint</text>
+      <text x="304" y="61" class="tag">PK</text>
+    </g>
+    <g data-field="name" data-type="text" data-key="UNIQUE">
+      <text x="14" y="83" class="field">name</text>
+      <text x="200" y="83" class="field">text</text>
+      <text x="304" y="83" class="tag">UK</text>
+    </g>
+  </g>
+  <g id="properties" transform="translate(487 96)">
+    <rect width="340" height="278" rx="10" class="card"/>
+    <path d="M10 1 H330 Q339 1 339 10 V39 H1 V10 Q1 1 10 1 Z" class="band"/>
+    <text x="14" y="26" class="label">properties</text>
+    <g data-field="id" data-type="bigint" data-key="PK">
+      <text x="14" y="61" class="field">id</text>
+      <text x="200" y="61" class="field">bigint</text>
+      <text x="304" y="61" class="tag">PK</text>
+    </g>
+    <g data-field="host_id" data-type="bigint" data-key="FK">
+      <text x="14" y="83" class="field">host_id</text>
+      <text x="200" y="83" class="field">bigint</text>
+      <text x="304" y="83" class="tag">FK</text>
+    </g>
+    <g data-field="property_type_id" data-type="bigint" data-key="FK">
+      <text x="14" y="105" class="field">property_type_id</text>
+      <text x="200" y="105" class="field">bigint</text>
+      <text x="304" y="105" class="tag">FK</text>
+    </g>
+    <g data-field="title" data-type="text" data-key="">
+      <text x="14" y="127" class="field">title</text>
+      <text x="200" y="127" class="field">text</text>
+
+    </g>
+    <g data-field="city" data-type="text" data-key="">
+      <text x="14" y="149" class="field">city</text>
+      <text x="200" y="149" class="field">text</text>
+
+    </g>
+    <g data-field="address" data-type="text" data-key="">
+      <text x="14" y="171" class="field">address</text>
+      <text x="200" y="171" class="field">text</text>
+
+    </g>
+    <g data-field="max_guests" data-type="integer" data-key="">
+      <text x="14" y="193" class="field">max_guests</text>
+      <text x="200" y="193" class="field">integer</text>
+
+    </g>
+    <g data-field="base_nightly_price" data-type="numeric(12,2)" data-key="">
+      <text x="14" y="215" class="field">base_nightly_price</text>
+      <text x="200" y="215" class="field">numeric(12,2)</text>
+
+    </g>
+    <g data-field="weekend_markup_percent" data-type="numeric(5,2)" data-key="">
+      <text x="14" y="237" class="field">weekend_markup_percent</text>
+      <text x="200" y="237" class="field">numeric(5,2)</text>
+
+    </g>
+    <g data-field="is_active" data-type="boolean" data-key="">
+      <text x="14" y="259" class="field">is_active</text>
+      <text x="200" y="259" class="field">boolean</text>
+
+    </g>
+  </g>
+  <g id="bookings" transform="translate(40 496)">
+    <rect width="340" height="256" rx="10" class="card"/>
+    <path d="M10 1 H330 Q339 1 339 10 V39 H1 V10 Q1 1 10 1 Z" class="band"/>
+    <text x="14" y="26" class="label">bookings</text>
+    <g data-field="id" data-type="bigint" data-key="PK">
+      <text x="14" y="61" class="field">id</text>
+      <text x="200" y="61" class="field">bigint</text>
+      <text x="304" y="61" class="tag">PK</text>
+    </g>
+    <g data-field="property_id" data-type="bigint" data-key="FK">
+      <text x="14" y="83" class="field">property_id</text>
+      <text x="200" y="83" class="field">bigint</text>
+      <text x="304" y="83" class="tag">FK</text>
+    </g>
+    <g data-field="guest_id" data-type="bigint" data-key="FK">
+      <text x="14" y="105" class="field">guest_id</text>
+      <text x="200" y="105" class="field">bigint</text>
+      <text x="304" y="105" class="tag">FK</text>
+    </g>
+    <g data-field="check_in" data-type="date" data-key="">
+      <text x="14" y="127" class="field">check_in</text>
+      <text x="200" y="127" class="field">date</text>
+
+    </g>
+    <g data-field="check_out" data-type="date" data-key="">
+      <text x="14" y="149" class="field">check_out</text>
+      <text x="200" y="149" class="field">date</text>
+
+    </g>
+    <g data-field="guest_count" data-type="integer" data-key="">
+      <text x="14" y="171" class="field">guest_count</text>
+      <text x="200" y="171" class="field">integer</text>
+
+    </g>
+    <g data-field="status" data-type="text" data-key="">
+      <text x="14" y="193" class="field">status</text>
+      <text x="200" y="193" class="field">text</text>
+
+    </g>
+    <g data-field="total_price" data-type="numeric(12,2)" data-key="">
+      <text x="14" y="215" class="field">total_price</text>
+      <text x="200" y="215" class="field">numeric(12,2)</text>
+
+    </g>
+    <g data-field="created_at" data-type="timestamptz" data-key="">
+      <text x="14" y="237" class="field">created_at</text>
+      <text x="200" y="237" class="field">timestamptz</text>
+
+    </g>
+  </g>
+  <g id="price_overrides" transform="translate(487 496)">
+    <rect width="340" height="171" rx="10" class="card"/>
+    <path d="M10 1 H330 Q339 1 339 10 V39 H1 V10 Q1 1 10 1 Z" class="band"/>
+    <text x="14" y="26" class="label">price_overrides</text>
+    <g data-field="id" data-type="bigint" data-key="PK">
+      <text x="14" y="61" class="field">id</text>
+      <text x="200" y="61" class="field">bigint</text>
+      <text x="304" y="61" class="tag">PK</text>
+    </g>
+    <g data-field="property_id" data-type="bigint" data-key="FK">
+      <text x="14" y="83" class="field">property_id</text>
+      <text x="200" y="83" class="field">bigint</text>
+      <text x="304" y="83" class="tag">FK</text>
+    </g>
+    <g data-field="stay_date" data-type="date" data-key="">
+      <text x="14" y="105" class="field">stay_date</text>
+      <text x="200" y="105" class="field">date</text>
+
+    </g>
+    <g data-field="nightly_price" data-type="numeric(12,2)" data-key="">
+      <text x="14" y="127" class="field">nightly_price</text>
+      <text x="200" y="127" class="field">numeric(12,2)</text>
+
+    </g>
+    <text x="14" y="160" class="tag">UNIQUE (property_id, stay_date)</text>
+  </g>
+  <g id="availability_blocks" transform="translate(934 496)">
+    <rect width="340" height="171" rx="10" class="card"/>
+    <path d="M10 1 H330 Q339 1 339 10 V39 H1 V10 Q1 1 10 1 Z" class="band"/>
+    <text x="14" y="26" class="label">availability_blocks</text>
+    <g data-field="id" data-type="bigint" data-key="PK">
+      <text x="14" y="61" class="field">id</text>
+      <text x="200" y="61" class="field">bigint</text>
+      <text x="304" y="61" class="tag">PK</text>
+    </g>
+    <g data-field="property_id" data-type="bigint" data-key="FK">
+      <text x="14" y="83" class="field">property_id</text>
+      <text x="200" y="83" class="field">bigint</text>
+      <text x="304" y="83" class="tag">FK</text>
+    </g>
+    <g data-field="start_date" data-type="date" data-key="">
+      <text x="14" y="105" class="field">start_date</text>
+      <text x="200" y="105" class="field">date</text>
+
+    </g>
+    <g data-field="end_date" data-type="date" data-key="">
+      <text x="14" y="127" class="field">end_date</text>
+      <text x="200" y="127" class="field">date</text>
+
+    </g>
+    <text x="14" y="160" class="tag">UNIQUE (property_id, start_date, end_date)</text>
+  </g>
+</svg>

@@ -1,0 +1,55 @@
+erDiagram
+    users ||--o{ properties : host_id
+    property_types ||--o{ properties : property_type_id
+    users ||--o{ bookings : guest_id
+    properties ||--o{ bookings : property_id
+    properties ||--o{ price_overrides : property_id
+    properties ||--o{ availability_blocks : property_id
+    users {
+        bigint id PK "NOT NULL"
+        text email UK "NOT NULL"
+        text password_hash "NOT NULL"
+        text display_name "NOT NULL"
+        text role "NOT NULL"
+    }
+    property_types {
+        bigint id PK "NOT NULL"
+        text name UK "NOT NULL"
+    }
+    properties {
+        bigint id PK "NOT NULL"
+        bigint host_id FK "NOT NULL"
+        bigint property_type_id FK "NOT NULL"
+        text title "NOT NULL"
+        text city "NOT NULL"
+        text address "NOT NULL"
+        integer max_guests "NOT NULL"
+        numeric base_nightly_price "numeric(12,2) · NOT NULL"
+        numeric weekend_markup_percent "numeric(5,2) · NOT NULL"
+        boolean is_active "NOT NULL"
+    }
+    bookings {
+        bigint id PK "NOT NULL"
+        bigint property_id FK "NOT NULL"
+        bigint guest_id FK "NOT NULL"
+        date check_in "NOT NULL"
+        date check_out "NOT NULL"
+        integer guest_count "NOT NULL"
+        text status "NOT NULL"
+        numeric total_price "numeric(12,2) · NOT NULL"
+        timestamptz created_at "NOT NULL"
+    }
+    price_overrides {
+        bigint id PK "NOT NULL"
+        bigint property_id FK "NOT NULL"
+        date stay_date "NOT NULL"
+        numeric nightly_price "numeric(12,2) · NOT NULL"
+    }
+    availability_blocks {
+        bigint id PK "NOT NULL"
+        bigint property_id FK "NOT NULL"
+        date start_date "NOT NULL"
+        date end_date "NOT NULL"
+    }
+    %% UNIQUE price_overrides (property_id, stay_date)
+    %% UNIQUE availability_blocks (property_id, start_date, end_date)

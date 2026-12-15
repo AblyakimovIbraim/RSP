@@ -1,0 +1,14 @@
+flowchart LR
+    guest["Гость"]
+    host["Хозяин жилья"]
+    client["HTTP-клиент"]
+    subgraph stayrent["StayRent"]
+        direction LR
+        api["FastAPI · контейнер приложения<br/>Модульный монолит"]
+        db[("PostgreSQL · контейнер данных<br/>Учётные данные, жильё и бронирования")]
+        api -->|SQL| db
+    end
+    guest -->|Поиск и бронирование| client
+    host -->|Управление жильём и запросами| client
+    client -->|"HTTP(S) / JSON"| api
+
