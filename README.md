@@ -79,3 +79,25 @@ docker compose logs app migrate
 Для паузы выполните `docker compose stop`. Команда `docker compose down` удаляет контейнеры проекта и сохраняет том базы. Параметр `-v` удаляет том вместе с данными.
 
 [Отчёт по ЛР №5](docs/lab-05.md)
+
+## ЛР №6. Репозитории и интеграционные тесты
+
+Репозитории User, Property и Booking работают через существующий пул PostgreSQL. HTTP-маршруты остаются прежними. [Отчёт по ЛР №6](docs/lab-06.md) описывает транзакционную проверку занятости.
+
+Запустите Docker Compose. Если база `stayrent_test` ещё не создана, подготовьте её командами из корня проекта:
+
+```powershell
+docker compose exec -T db sh -c 'createdb -U "$POSTGRES_USER" stayrent_test'
+docker compose run --rm --no-deps -e DB_NAME=stayrent_test migrate up
+```
+
+Для запуска тестов укажите опубликованный порт PostgreSQL из `DB_HOST_PORT` локального `.env`:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+$env:TEST_DB_NAME = "stayrent_test"
+$env:TEST_DB_PORT = "55432"
+.\.venv\Scripts\python.exe -B -m pytest -vv tests/test_repositories.py
+```
+
+Тесты проверяют имя фактически открытой базы и удаляют синтетические записи по идентификаторам, созданным самими тестами.
