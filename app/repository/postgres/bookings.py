@@ -2,6 +2,7 @@
 
 from datetime import date
 
+from app.domain.errors import ErrNotFound
 from app.domain.models import Booking, NewBooking
 from app.repository.postgres.base import PostgresRepository, pagination, required_row
 
@@ -56,6 +57,20 @@ class PostgresBookingRepository(PostgresRepository):
 
     async def delete(self, record_id: int) -> None:
         await self.delete_record("DELETE FROM bookings WHERE id = %s", record_id)
+
+    async def update_status(self, record_id: int, status: str) -> Booking:
+        async with self.cursor() as cursor:
+            await cursor.execute(
+                """
+                UPDATE bookings SET status = %s WHERE id = %s
+                RETURNING id, property_id, guest_id, check_in, check_out,
+                          guest_count, status, total_price, created_at
+                """,
+                (status, record_id),
+            )
+            if cursor.rowcount == 0:
+                raise ErrNotFound("Бронирование не найдено")
+            return Booking(**await required_row(cursor))
 
     async def has_overlap(self, property_id: int, start: date, end: date) -> bool:
         async with self.cursor() as cursor:

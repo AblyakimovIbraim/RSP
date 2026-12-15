@@ -101,3 +101,21 @@ $env:TEST_DB_PORT = "55432"
 ```
 
 Тесты проверяют имя фактически открытой базы и удаляют синтетические записи по идентификаторам, созданным самими тестами.
+
+## ЛР №7. Сервисы недвижимости и бронирования
+
+Доступны CRUD недвижимости и создание, просмотр и смена статуса бронирования. JWT запланирован для ЛР №9. Защищённые учебные маршруты принимают `X-Study-User` с идентификатором синтетического пользователя только при `APP_ENV=test` и `DB_NAME=stayrent_test`.
+
+После подготовки `stayrent_test` по инструкциям ЛР №6 соберите приложение и запустите отдельный экземпляр API. Порт 8007 и имя контейнера должны быть свободны:
+
+```powershell
+docker compose build app
+docker compose run --rm -d --no-deps --name stayrent-lab07-acceptance -p 127.0.0.1:8007:8000 -e HTTP_PORT=8000 -e APP_ENV=test -e DB_NAME=stayrent_test app
+$env:TEST_DB_NAME = "stayrent_test"
+$env:TEST_DB_PORT = "55432"
+$env:LAB07_HTTP_PORT = "8007"
+.\.venv\Scripts\python.exe -B -m pytest -vv tests/test_services.py tests/test_lab07_acceptance.py tests/test_repositories.py
+docker stop stayrent-lab07-acceptance
+```
+
+Для `TEST_DB_PORT` используйте значение `DB_HOST_PORT` из локального `.env`. Тесты создают и удаляют собственные синтетические записи. Снимок запуска с результатами можно вставить в [отчёт ЛР №7](docs/lab-07.md).

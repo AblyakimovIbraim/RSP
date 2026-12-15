@@ -37,12 +37,15 @@ class Property(NewProperty):
     id: int
 
 
-class NewBooking(DomainRecord):
+class BookingDraft(DomainRecord):
     property_id: int
     guest_id: int
     check_in: date
     check_out: date
     guest_count: int
+
+
+class NewBooking(BookingDraft):
     status: str
     total_price: Decimal
 

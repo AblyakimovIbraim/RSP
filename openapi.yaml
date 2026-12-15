@@ -100,10 +100,11 @@ paths:
     get:
       tags: ["Properties"]
       operationId: "listProperties"
-      summary: "Поиск активного жилья"
-      description: "Доступ: Публичный. Если указана одна дата, требуется и вторая. Даты и вместимость используются как фильтры. Недоступные объекты исключаются из выдачи."
+      summary: "Список активного жилья"
+      description: "ЛР №7. Общедоступная выборка по возрастанию id. Фильтры поиска остаются проектной частью контракта."
       security: []
-      parameters: [{"name":"city","in":"query","required":false,"description":"Город.","schema":{"type":"string","minLength":1,"example":"Москва"}},{"name":"property_type_id","in":"query","required":false,"description":"Тип жилья.","schema":{"$ref":"#/components/schemas/Id"}},{"name":"check_in","in":"query","required":false,"description":"Дата заезда, включительно.","schema":{"type":"string","format":"date","example":"2027-01-08"}},{"name":"check_out","in":"query","required":false,"description":"Дата выезда, исключительно.","schema":{"type":"string","format":"date","example":"2027-01-11"}},{"name":"guest_count","in":"query","required":false,"description":"Число гостей.","schema":{"type":"integer","minimum":1,"maximum":2147483647,"example":2}}]
+      parameters: [{"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":100,"default":20}},{"name":"offset","in":"query","schema":{"type":"integer","format":"int64","minimum":0,"maximum":9223372036854775807,"default":0}}]
+      x-planned-parameters: [{"name":"city","in":"query","schema":{"type":"string","minLength":1}},{"name":"property_type_id","in":"query","schema":{"$ref":"#/components/schemas/Id"}},{"name":"check_in","in":"query","schema":{"type":"string","format":"date"}},{"name":"check_out","in":"query","schema":{"type":"string","format":"date"}},{"name":"guest_count","in":"query","schema":{"type":"integer","minimum":1}}]
       responses:
         "200":
           description: "Успешный ответ."
@@ -121,8 +122,8 @@ paths:
       tags: ["Properties"]
       operationId: "createProperty"
       summary: "Создание жилья"
-      description: "Доступ: host. Владелец определяется по JWT. Несуществующий тип жилья даёт 404."
-      security: [{"BearerAuth":[]}]
+      description: "ЛР №7. Доступ: host. Владелец определяется учебной идентификацией. Несуществующий тип жилья даёт 404."
+      security: [{"StudyUser":[]}]
       requestBody:
         required: true
         content:
@@ -132,6 +133,11 @@ paths:
       responses:
         "201":
           description: "Ресурс создан."
+          headers:
+            Location:
+              schema:
+                type: string
+              example: "/api/v1/properties/42"
           content:
             "application/json":
               schema:
@@ -165,6 +171,60 @@ paths:
           "$ref": "#/components/responses/Error400"
         "404":
           "$ref": "#/components/responses/Error404"
+        "500":
+          "$ref": "#/components/responses/Error500"
+    put:
+      tags: ["Properties"]
+      operationId: "replaceProperty"
+      summary: "Полная замена своего жилья"
+      description: "ЛР №7. Хозяин заменяет все редактируемые поля. Владелец сохраняется."
+      security: [{"StudyUser":[]}]
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"$ref":"#/components/schemas/Id"}}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/PropertyCreate"
+      responses:
+        "200":
+          description: "Жильё обновлено."
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Property"
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "401":
+          "$ref": "#/components/responses/Error401"
+        "403":
+          "$ref": "#/components/responses/Error403"
+        "404":
+          "$ref": "#/components/responses/Error404"
+        "409":
+          "$ref": "#/components/responses/Error409"
+        "500":
+          "$ref": "#/components/responses/Error500"
+    delete:
+      tags: ["Properties"]
+      operationId: "deleteProperty"
+      summary: "Удаление своего жилья"
+      description: "ЛР №7. Удаление выполняет хозяин. Ссылки на объект препятствуют удалению."
+      security: [{"StudyUser":[]}]
+      parameters: [{"name":"id","in":"path","required":true,"schema":{"$ref":"#/components/schemas/Id"}}]
+      responses:
+        "204":
+          description: "Жильё удалено. Тело ответа отсутствует."
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "401":
+          "$ref": "#/components/responses/Error401"
+        "403":
+          "$ref": "#/components/responses/Error403"
+        "404":
+          "$ref": "#/components/responses/Error404"
+        "409":
+          "$ref": "#/components/responses/Error409"
         "500":
           "$ref": "#/components/responses/Error500"
     patch:
@@ -408,7 +468,7 @@ paths:
       operationId: "createBooking"
       summary: "Создание бронирования"
       description: "Доступ: guest. Под блокировкой объекта проверяются активность, вместимость, даты и занятость. Заезд не раньше текущей даты Europe/Moscow, выезд позже заезда. При пересечении с блокировкой, pending или confirmed возвращается 409. Клиент не передаёт стоимость. Сервер рассчитывает её заново и фиксирует в pending, дальнейшие изменения тарифов сумму не меняют."
-      security: [{"BearerAuth":[]}]
+      security: [{"StudyUser":[]}]
       requestBody:
         required: true
         content:
@@ -418,6 +478,11 @@ paths:
       responses:
         "201":
           description: "Ресурс создан."
+          headers:
+            Location:
+              schema:
+                type: string
+              example: "/api/v1/bookings/42"
           content:
             "application/json":
               schema:
@@ -440,7 +505,7 @@ paths:
       operationId: "getBooking"
       summary: "Просмотр бронирования"
       description: "Доступ: guest для своих заявок, host для заявок на своё жильё. Возвращает статус и зафиксированную стоимость. Чужая существующая запись даёт 403."
-      security: [{"BearerAuth":[]}]
+      security: [{"StudyUser":[]}]
       parameters: [{"name":"id","in":"path","required":true,"description":"Идентификатор ресурса в пути.","schema":{"$ref":"#/components/schemas/Id"}}]
       responses:
         "200":
@@ -464,7 +529,7 @@ paths:
       operationId: "patchBooking"
       summary: "Смена статуса бронирования"
       description: "Доступ: guest для своих заявок, host для заявок на своё жильё. Гость отменяет своё pending или confirmed до заезда. Хозяин объекта подтверждает pending до окончания периода либо отклоняет pending. Недопустимый переход даёт 409. completed устанавливает система. Меняется только статус, под блокировкой объекта."
-      security: [{"BearerAuth":[]}]
+      security: [{"StudyUser":[]}]
       parameters: [{"name":"id","in":"path","required":true,"description":"Идентификатор ресурса в пути.","schema":{"$ref":"#/components/schemas/Id"}}]
       requestBody:
         required: true
@@ -493,6 +558,11 @@ paths:
           "$ref": "#/components/responses/Error500"
 components:
   securitySchemes:
+    StudyUser:
+      type: apiKey
+      in: header
+      name: X-Study-User
+      description: "Синтетический пользователь. Доступно только при APP_ENV=test и DB_NAME=stayrent_test. JWT запланирован для ЛР №9."
     BearerAuth:
       type: "http"
       scheme: "bearer"

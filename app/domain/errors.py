@@ -23,3 +23,7 @@ class ErrInvalidInput(DomainError):
 
 class ErrStorage(DomainError):
     """Непредвиденная ошибка слоя хранения."""
+
+
+class ErrForbidden(DomainError):
+    """Роль или права на запись не позволяют выполнить операцию."""
