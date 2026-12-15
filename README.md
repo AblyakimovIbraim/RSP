@@ -13,3 +13,30 @@
 Планируемый стек: Python 3.11, FastAPI, PostgreSQL, Docker.
 
 [Архитектура и модель данных](ARCHITECTURE.md)
+
+## ЛР №3. Запуск серверного каркаса
+
+На текущем этапе работает `GET /api/v1/health`. FastAPI также предоставляет Swagger UI для реализованного маршрута. Остальные 18 операций описаны как проектный контракт в [openapi.yaml](openapi.yaml).
+
+Установите Python 3.11 и выполните команды из корня репозитория. Пример для Windows PowerShell:
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+Copy-Item .env.example .env
+.\.venv\Scripts\python.exe -m app.main
+```
+
+Для Linux или macOS:
+
+```sh
+python3.11 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+cp .env.example .env
+.venv/bin/python -m app.main
+```
+
+При повторной настройке копируйте шаблон только при отсутствии собственного `.env`. Переменные окружения переопределяют значения из файла. Сервер слушает `127.0.0.1` на порту `HTTP_PORT` (по умолчанию `8000`).
+
+- Health-check — [http://127.0.0.1:8000/api/v1/health](http://127.0.0.1:8000/api/v1/health).
+- Swagger UI — [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs).

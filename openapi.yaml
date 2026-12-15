@@ -2,9 +2,22 @@ openapi: "3.0.3"
 info:
   title: "StayRent REST API"
   version: "1.0.0"
-  description: "Контракт ЛР №2, вариант №4. Все примеры демонстрационные."
+  description: "API сервиса краткосрочной аренды недвижимости."
 servers: [{"url":"http://localhost:8000/api/v1"}]
 paths:
+  "/health":
+    get:
+      tags: ["Health"]
+      operationId: "getHealth"
+      summary: "Проверка состояния приложения"
+      security: []
+      responses:
+        "200":
+          description: "Приложение отвечает на запросы."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/HealthResponse"
   "/auth/register":
     post:
       tags: ["Auth"]
@@ -477,6 +490,29 @@ components:
       scheme: "bearer"
       bearerFormat: "JWT"
   schemas:
+    HealthResponse:
+      type: object
+      required: ["status", "app_name", "version", "environment", "uptime"]
+      properties:
+        status:
+          type: string
+          enum: ["pass"]
+          example: "pass"
+        app_name:
+          type: string
+          example: "StayRent REST API"
+        version:
+          type: string
+          example: "1.0.0"
+        environment:
+          type: string
+          example: "development"
+        uptime:
+          type: number
+          format: double
+          minimum: 0
+          description: "Время работы в секундах по монотонным часам."
+          example: 12.5
     Id:
       type: "integer"
       format: "int64"

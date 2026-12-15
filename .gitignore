@@ -31,3 +31,11 @@ secrets/
 *.tmp
 *.swp
 *~
+
+# Локальные настройки IDE и ОС
+.idea/
+.vscode/
+.vs/
+*.iml
+.DS_Store
+Thumbs.db
