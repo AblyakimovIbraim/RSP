@@ -1,0 +1,917 @@
+openapi: "3.0.3"
+info:
+  title: "StayRent REST API"
+  version: "1.0.0"
+  description: "Контракт ЛР №2, вариант №4. Все примеры демонстрационные."
+servers: [{"url":"http://localhost:8000/api/v1"}]
+paths:
+  "/auth/register":
+    post:
+      tags: ["Auth"]
+      operationId: "register"
+      summary: "Регистрация"
+      description: "Доступ: Публичный. Email нормализуется, дубликат даёт 409. Пользователь выбирает одну роль. В ответе только данные аккаунта."
+      security: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/RegisterRequest"
+      responses:
+        "201":
+          description: "Ресурс создан."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/User"
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "409":
+          "$ref": "#/components/responses/Error409"
+        "500":
+          "$ref": "#/components/responses/Error500"
+  "/auth/login":
+    post:
+      tags: ["Auth"]
+      operationId: "login"
+      summary: "Вход и получение JWT"
+      description: "Доступ: Публичный. Неверные учётные данные дают 401."
+      security: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: "Успешный ответ."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Token"
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "401":
+          "$ref": "#/components/responses/Error401"
+        "500":
+          "$ref": "#/components/responses/Error500"
+  "/property-types":
+    get:
+      tags: ["Properties"]
+      operationId: "listPropertyTypes"
+      summary: "Список типов жилья"
+      description: "Доступ: Публичный. Справочник используется при создании и редактировании жилья."
+      security: []
+      responses:
+        "200":
+          description: "Успешный ответ."
+          content:
+            "application/json":
+              schema:
+                type: "array"
+                items:
+                  "$ref": "#/components/schemas/PropertyType"
+        "500":
+          "$ref": "#/components/responses/Error500"
+  "/properties":
+    get:
+      tags: ["Properties"]
+      operationId: "listProperties"
+      summary: "Поиск активного жилья"
+      description: "Доступ: Публичный. Если указана одна дата, требуется и вторая. Даты и вместимость используются как фильтры. Недоступные объекты исключаются из выдачи."
+      security: []
+      parameters: [{"name":"city","in":"query","required":false,"description":"Город.","schema":{"type":"string","minLength":1,"example":"Москва"}},{"name":"property_type_id","in":"query","required":false,"description":"Тип жилья.","schema":{"$ref":"#/components/schemas/Id"}},{"name":"check_in","in":"query","required":false,"description":"Дата заезда, включительно.","schema":{"type":"string","format":"date","example":"2027-01-08"}},{"name":"check_out","in":"query","required":false,"description":"Дата выезда, исключительно.","schema":{"type":"string","format":"date","example":"2027-01-11"}},{"name":"guest_count","in":"query","required":false,"description":"Число гостей.","schema":{"type":"integer","minimum":1,"maximum":2147483647,"example":2}}]
+      responses:
+        "200":
+          description: "Успешный ответ."
+          content:
+            "application/json":
+              schema:
+                type: "array"
+                items:
+                  "$ref": "#/components/schemas/Property"
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "500":
+          "$ref": "#/components/responses/Error500"
+    post:
+      tags: ["Properties"]
+      operationId: "createProperty"
+      summary: "Создание жилья"
+      description: "Доступ: host. Владелец определяется по JWT. Несуществующий тип жилья даёт 404."
+      security: [{"BearerAuth":[]}]
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/PropertyCreate"
+      responses:
+        "201":
+          description: "Ресурс создан."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Property"
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "401":
+          "$ref": "#/components/responses/Error401"
+        "403":
+          "$ref": "#/components/responses/Error403"
+        "404":
+          "$ref": "#/components/responses/Error404"
+        "500":
+          "$ref": "#/components/responses/Error500"
+  "/properties/{id}":
+    get:
+      tags: ["Properties"]
+      operationId: "getProperty"
+      summary: "Карточка активного жилья"
+      description: "Доступ: Публичный. Неактивный или отсутствующий объект даёт 404."
+      security: []
+      parameters: [{"name":"id","in":"path","required":true,"description":"Идентификатор ресурса в пути.","schema":{"$ref":"#/components/schemas/Id"}}]
+      responses:
+        "200":
+          description: "Успешный ответ."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Property"
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "404":
+          "$ref": "#/components/responses/Error404"
+        "500":
+          "$ref": "#/components/responses/Error500"
+    patch:
+      tags: ["Properties"]
+      operationId: "patchProperty"
+      summary: "Изменение своего жилья"
+      description: "Доступ: host, владелец жилья. Меняются только переданные поля. is_active=false прекращает приём новых заявок и сохраняет существующие. Изменения выполняются под блокировкой объекта."
+      security: [{"BearerAuth":[]}]
+      parameters: [{"name":"id","in":"path","required":true,"description":"Идентификатор ресурса в пути.","schema":{"$ref":"#/components/schemas/Id"}}]
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/PropertyPatch"
+      responses:
+        "200":
+          description: "Успешный ответ."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Property"
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "401":
+          "$ref": "#/components/responses/Error401"
+        "403":
+          "$ref": "#/components/responses/Error403"
+        "404":
+          "$ref": "#/components/responses/Error404"
+        "500":
+          "$ref": "#/components/responses/Error500"
+  "/properties/{id}/calendar":
+    get:
+      tags: ["Calendar"]
+      operationId: "getCalendar"
+      summary: "Календарь занятости"
+      description: "Доступ: Публичный. Для активного объекта учитываются блокировки хозяина, pending и confirmed. Период полуоткрытый."
+      security: []
+      parameters: [{"name":"id","in":"path","required":true,"description":"Идентификатор ресурса в пути.","schema":{"$ref":"#/components/schemas/Id"}},{"name":"start_date","in":"query","required":true,"description":"Начало периода, включительно.","schema":{"type":"string","format":"date","example":"2027-01-08"}},{"name":"end_date","in":"query","required":true,"description":"Конец периода, исключительно, позже начала.","schema":{"type":"string","format":"date","example":"2027-01-11"}}]
+      responses:
+        "200":
+          description: "Успешный ответ."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Calendar"
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "404":
+          "$ref": "#/components/responses/Error404"
+        "500":
+          "$ref": "#/components/responses/Error500"
+  "/properties/{id}/quote":
+    get:
+      tags: ["Pricing"]
+      operationId: "getQuote"
+      summary: "Предварительный расчёт цены"
+      description: "Доступ: Публичный. Для активного объекта проверяются вместимость, даты и занятость. Прошедший заезд даёт 400, занятость даёт 409. Специальная цена заменяет тариф ночи, иначе действует базовая цена с наценкой в субботу и воскресенье. Ночь округляется до копеек ROUND_HALF_UP и включается в сумму, если её дата входит в [check_in, check_out)."
+      security: []
+      parameters: [{"name":"id","in":"path","required":true,"description":"Идентификатор ресурса в пути.","schema":{"$ref":"#/components/schemas/Id"}},{"name":"check_in","in":"query","required":true,"description":"Дата заезда, включительно.","schema":{"type":"string","format":"date","example":"2027-01-08"}},{"name":"check_out","in":"query","required":true,"description":"Дата выезда, исключительно.","schema":{"type":"string","format":"date","example":"2027-01-11"}},{"name":"guest_count","in":"query","required":true,"description":"Число гостей.","schema":{"type":"integer","minimum":1,"maximum":2147483647,"example":2}}]
+      responses:
+        "200":
+          description: "Успешный ответ."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Quote"
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "404":
+          "$ref": "#/components/responses/Error404"
+        "409":
+          "$ref": "#/components/responses/Error409"
+        "500":
+          "$ref": "#/components/responses/Error500"
+  "/properties/{id}/price-overrides/{date}":
+    put:
+      tags: ["Pricing"]
+      operationId: "putPriceOverride"
+      summary: "Установка специальной цены"
+      description: "Доступ: host, владелец жилья. Создаёт или полностью заменяет тариф указанной ночи. Цена существующих бронирований сохраняется. Используется блокировка объекта."
+      security: [{"BearerAuth":[]}]
+      parameters: [{"name":"id","in":"path","required":true,"description":"Идентификатор ресурса в пути.","schema":{"$ref":"#/components/schemas/Id"}},{"name":"date","in":"path","required":true,"description":"Дата ночи, ключ тарифа вместе с идентификатором жилья.","schema":{"type":"string","format":"date","example":"2027-01-08"}}]
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/PriceOverridePut"
+      responses:
+        "200":
+          description: "Существующий тариф заменён."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/PriceOverride"
+        "201":
+          description: "Тариф создан."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/PriceOverride"
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "401":
+          "$ref": "#/components/responses/Error401"
+        "403":
+          "$ref": "#/components/responses/Error403"
+        "404":
+          "$ref": "#/components/responses/Error404"
+        "500":
+          "$ref": "#/components/responses/Error500"
+    delete:
+      tags: ["Pricing"]
+      operationId: "deletePriceOverride"
+      summary: "Удаление специальной цены"
+      description: "Доступ: host, владелец жилья. Удаляет тариф под блокировкой объекта. Последующие расчёты используют базовый тариф и наценку. Отсутствующий тариф даёт 404."
+      security: [{"BearerAuth":[]}]
+      parameters: [{"name":"id","in":"path","required":true,"description":"Идентификатор ресурса в пути.","schema":{"$ref":"#/components/schemas/Id"}},{"name":"date","in":"path","required":true,"description":"Дата ночи, ключ тарифа вместе с идентификатором жилья.","schema":{"type":"string","format":"date","example":"2027-01-08"}}]
+      responses:
+        "204":
+          description: "Ресурс удалён. Тело ответа отсутствует."
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "401":
+          "$ref": "#/components/responses/Error401"
+        "403":
+          "$ref": "#/components/responses/Error403"
+        "404":
+          "$ref": "#/components/responses/Error404"
+        "500":
+          "$ref": "#/components/responses/Error500"
+  "/properties/{id}/blocks":
+    get:
+      tags: ["Calendar"]
+      operationId: "listBlocks"
+      summary: "Список блокировок хозяина"
+      description: "Доступ: host, владелец жилья. Возвращает блокировки указанного объекта."
+      security: [{"BearerAuth":[]}]
+      parameters: [{"name":"id","in":"path","required":true,"description":"Идентификатор ресурса в пути.","schema":{"$ref":"#/components/schemas/Id"}}]
+      responses:
+        "200":
+          description: "Успешный ответ."
+          content:
+            "application/json":
+              schema:
+                type: "array"
+                items:
+                  "$ref": "#/components/schemas/Block"
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "401":
+          "$ref": "#/components/responses/Error401"
+        "403":
+          "$ref": "#/components/responses/Error403"
+        "404":
+          "$ref": "#/components/responses/Error404"
+        "500":
+          "$ref": "#/components/responses/Error500"
+    post:
+      tags: ["Calendar"]
+      operationId: "createBlock"
+      summary: "Добавление блокировки"
+      description: "Доступ: host, владелец жилья. Период [start_date, end_date) проверяется под блокировкой объекта. Точный дубликат или пересечение с pending либо confirmed даёт 409. Пересечение с другой нетождественной блокировкой допускается."
+      security: [{"BearerAuth":[]}]
+      parameters: [{"name":"id","in":"path","required":true,"description":"Идентификатор ресурса в пути.","schema":{"$ref":"#/components/schemas/Id"}}]
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/BlockCreate"
+      responses:
+        "201":
+          description: "Ресурс создан."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Block"
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "401":
+          "$ref": "#/components/responses/Error401"
+        "403":
+          "$ref": "#/components/responses/Error403"
+        "404":
+          "$ref": "#/components/responses/Error404"
+        "409":
+          "$ref": "#/components/responses/Error409"
+        "500":
+          "$ref": "#/components/responses/Error500"
+  "/properties/{id}/blocks/{block_id}":
+    delete:
+      tags: ["Calendar"]
+      operationId: "deleteBlock"
+      summary: "Удаление блокировки"
+      description: "Доступ: host, владелец жилья. Блокировка должна принадлежать указанному объекту. Удаление выполняется под блокировкой объекта. Остальные пересекающиеся записи продолжают занимать даты."
+      security: [{"BearerAuth":[]}]
+      parameters: [{"name":"id","in":"path","required":true,"description":"Идентификатор ресурса в пути.","schema":{"$ref":"#/components/schemas/Id"}},{"name":"block_id","in":"path","required":true,"description":"Идентификатор блокировки.","schema":{"$ref":"#/components/schemas/Id"}}]
+      responses:
+        "204":
+          description: "Ресурс удалён. Тело ответа отсутствует."
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "401":
+          "$ref": "#/components/responses/Error401"
+        "403":
+          "$ref": "#/components/responses/Error403"
+        "404":
+          "$ref": "#/components/responses/Error404"
+        "500":
+          "$ref": "#/components/responses/Error500"
+  "/bookings":
+    get:
+      tags: ["Bookings"]
+      operationId: "listBookings"
+      summary: "Список доступных бронирований"
+      description: "Доступ: guest для своих заявок, host для заявок на своё жильё. Фильтры применяются внутри области доступа пользователя."
+      security: [{"BearerAuth":[]}]
+      parameters: [{"name":"property_id","in":"query","required":false,"description":"Объект жилья.","schema":{"$ref":"#/components/schemas/Id"}},{"name":"status","in":"query","required":false,"description":"Статус записи.","schema":{"type":"string","enum":["pending","confirmed","rejected","cancelled","completed"],"example":"pending"}}]
+      responses:
+        "200":
+          description: "Успешный ответ."
+          content:
+            "application/json":
+              schema:
+                type: "array"
+                items:
+                  "$ref": "#/components/schemas/Booking"
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "401":
+          "$ref": "#/components/responses/Error401"
+        "403":
+          "$ref": "#/components/responses/Error403"
+        "500":
+          "$ref": "#/components/responses/Error500"
+    post:
+      tags: ["Bookings"]
+      operationId: "createBooking"
+      summary: "Создание бронирования"
+      description: "Доступ: guest. Под блокировкой объекта проверяются активность, вместимость, даты и занятость. Заезд не раньше текущей даты Europe/Moscow, выезд позже заезда. При пересечении с блокировкой, pending или confirmed возвращается 409. Клиент не передаёт стоимость. Сервер рассчитывает её заново и фиксирует в pending, дальнейшие изменения тарифов сумму не меняют."
+      security: [{"BearerAuth":[]}]
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/BookingCreate"
+      responses:
+        "201":
+          description: "Ресурс создан."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Booking"
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "401":
+          "$ref": "#/components/responses/Error401"
+        "403":
+          "$ref": "#/components/responses/Error403"
+        "404":
+          "$ref": "#/components/responses/Error404"
+        "409":
+          "$ref": "#/components/responses/Error409"
+        "500":
+          "$ref": "#/components/responses/Error500"
+  "/bookings/{id}":
+    get:
+      tags: ["Bookings"]
+      operationId: "getBooking"
+      summary: "Просмотр бронирования"
+      description: "Доступ: guest для своих заявок, host для заявок на своё жильё. Возвращает статус и зафиксированную стоимость. Чужая существующая запись даёт 403."
+      security: [{"BearerAuth":[]}]
+      parameters: [{"name":"id","in":"path","required":true,"description":"Идентификатор ресурса в пути.","schema":{"$ref":"#/components/schemas/Id"}}]
+      responses:
+        "200":
+          description: "Успешный ответ."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Booking"
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "401":
+          "$ref": "#/components/responses/Error401"
+        "403":
+          "$ref": "#/components/responses/Error403"
+        "404":
+          "$ref": "#/components/responses/Error404"
+        "500":
+          "$ref": "#/components/responses/Error500"
+    patch:
+      tags: ["Bookings"]
+      operationId: "patchBooking"
+      summary: "Смена статуса бронирования"
+      description: "Доступ: guest для своих заявок, host для заявок на своё жильё. Гость отменяет своё pending или confirmed до заезда. Хозяин объекта подтверждает pending до окончания периода либо отклоняет pending. Недопустимый переход даёт 409. completed устанавливает система. Меняется только статус, под блокировкой объекта."
+      security: [{"BearerAuth":[]}]
+      parameters: [{"name":"id","in":"path","required":true,"description":"Идентификатор ресурса в пути.","schema":{"$ref":"#/components/schemas/Id"}}]
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/BookingPatch"
+      responses:
+        "200":
+          description: "Успешный ответ."
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Booking"
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "401":
+          "$ref": "#/components/responses/Error401"
+        "403":
+          "$ref": "#/components/responses/Error403"
+        "404":
+          "$ref": "#/components/responses/Error404"
+        "409":
+          "$ref": "#/components/responses/Error409"
+        "500":
+          "$ref": "#/components/responses/Error500"
+components:
+  securitySchemes:
+    BearerAuth:
+      type: "http"
+      scheme: "bearer"
+      bearerFormat: "JWT"
+  schemas:
+    Id:
+      type: "integer"
+      format: "int64"
+      minimum: 1
+      maximum: 9223372036854775807
+      example: 42
+    Money:
+      type: "number"
+      minimum: 0.01
+      maximum: 9999999999.99
+      multipleOf: 0.01
+      example: 3000
+      description: "Сумма в рублях, положительное значение в пределах numeric(12,2)."
+    ErrorResponse:
+      type: "object"
+      additionalProperties: false
+      required: ["code","message","timestamp"]
+      properties:
+        code:
+          type: "string"
+          example: "DATES_UNAVAILABLE"
+        message:
+          type: "string"
+          example: "Выбранные даты недоступны"
+        timestamp:
+          type: "string"
+          format: "date-time"
+          example: "2027-01-01T10:00:00Z"
+    RegisterRequest:
+      type: "object"
+      additionalProperties: false
+      required: ["email","password","display_name","role"]
+      properties:
+        email:
+          type: "string"
+          format: "email"
+          minLength: 1
+          example: "guest@example.com"
+        password:
+          type: "string"
+          format: "password"
+          minLength: 1
+          writeOnly: true
+          example: "Demo-password-42"
+        display_name:
+          type: "string"
+          minLength: 1
+          example: "Анна"
+        role:
+          type: "string"
+          enum: ["guest","host"]
+          example: "guest"
+    LoginRequest:
+      type: "object"
+      additionalProperties: false
+      required: ["email","password"]
+      properties:
+        email:
+          type: "string"
+          format: "email"
+          minLength: 1
+          example: "guest@example.com"
+        password:
+          type: "string"
+          format: "password"
+          minLength: 1
+          writeOnly: true
+          example: "Demo-password-42"
+    User:
+      type: "object"
+      additionalProperties: false
+      required: ["id","email","display_name","role"]
+      properties:
+        id:
+          "$ref": "#/components/schemas/Id"
+        email:
+          type: "string"
+          format: "email"
+          minLength: 1
+          example: "guest@example.com"
+        display_name:
+          type: "string"
+          example: "Анна"
+        role:
+          type: "string"
+          enum: ["guest","host"]
+          example: "guest"
+    Token:
+      type: "object"
+      additionalProperties: false
+      required: ["access_token","token_type"]
+      properties:
+        access_token:
+          type: "string"
+          example: "demo.jwt.token"
+        token_type:
+          type: "string"
+          enum: ["bearer"]
+          example: "bearer"
+    PropertyType:
+      type: "object"
+      additionalProperties: false
+      required: ["id","name"]
+      properties:
+        id:
+          "$ref": "#/components/schemas/Id"
+        name:
+          type: "string"
+          example: "Квартира"
+    PropertyCreate:
+      type: "object"
+      additionalProperties: false
+      required: ["property_type_id","title","city","address","max_guests","base_nightly_price","weekend_markup_percent","is_active"]
+      properties:
+        property_type_id:
+          "$ref": "#/components/schemas/Id"
+        title:
+          type: "string"
+          minLength: 1
+          example: "Квартира у парка"
+        city:
+          type: "string"
+          minLength: 1
+          example: "Москва"
+        address:
+          type: "string"
+          minLength: 1
+          example: "Парковая улица, 10"
+        max_guests:
+          type: "integer"
+          minimum: 1
+          maximum: 2147483647
+          example: 2
+        base_nightly_price:
+          "$ref": "#/components/schemas/Money"
+        weekend_markup_percent:
+          type: "number"
+          minimum: 0
+          maximum: 999.99
+          multipleOf: 0.01
+          example: 20
+        is_active:
+          type: "boolean"
+          example: true
+    PropertyPatch:
+      type: "object"
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        property_type_id:
+          "$ref": "#/components/schemas/Id"
+        title:
+          type: "string"
+          minLength: 1
+          example: "Квартира у парка"
+        city:
+          type: "string"
+          minLength: 1
+          example: "Москва"
+        address:
+          type: "string"
+          minLength: 1
+          example: "Парковая улица, 10"
+        max_guests:
+          type: "integer"
+          minimum: 1
+          maximum: 2147483647
+          example: 2
+        base_nightly_price:
+          "$ref": "#/components/schemas/Money"
+        weekend_markup_percent:
+          type: "number"
+          minimum: 0
+          maximum: 999.99
+          multipleOf: 0.01
+          example: 20
+        is_active:
+          type: "boolean"
+          example: true
+    Property:
+      type: "object"
+      additionalProperties: false
+      required: ["id","host_id","property_type_id","title","city","address","max_guests","base_nightly_price","weekend_markup_percent","is_active"]
+      properties:
+        id:
+          "$ref": "#/components/schemas/Id"
+        host_id:
+          "$ref": "#/components/schemas/Id"
+        property_type_id:
+          "$ref": "#/components/schemas/Id"
+        title:
+          type: "string"
+          minLength: 1
+          example: "Квартира у парка"
+        city:
+          type: "string"
+          minLength: 1
+          example: "Москва"
+        address:
+          type: "string"
+          minLength: 1
+          example: "Парковая улица, 10"
+        max_guests:
+          type: "integer"
+          minimum: 1
+          maximum: 2147483647
+          example: 2
+        base_nightly_price:
+          "$ref": "#/components/schemas/Money"
+        weekend_markup_percent:
+          type: "number"
+          minimum: 0
+          maximum: 999.99
+          multipleOf: 0.01
+          example: 20
+        is_active:
+          type: "boolean"
+          example: true
+    Calendar:
+      type: "object"
+      additionalProperties: false
+      required: ["property_id","start_date","end_date","unavailable"]
+      properties:
+        property_id:
+          "$ref": "#/components/schemas/Id"
+        start_date:
+          type: "string"
+          format: "date"
+          example: "2027-01-08"
+        end_date:
+          type: "string"
+          format: "date"
+          example: "2027-01-11"
+        unavailable:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/DateRange"
+          description: "Недоступные интервалы в пределах запрошенного периода. Сведения о гостях не раскрываются."
+    DateRange:
+      type: "object"
+      additionalProperties: false
+      required: ["start_date","end_date"]
+      properties:
+        start_date:
+          type: "string"
+          format: "date"
+          example: "2027-01-08"
+        end_date:
+          type: "string"
+          format: "date"
+          example: "2027-01-11"
+    Quote:
+      type: "object"
+      additionalProperties: false
+      required: ["property_id","check_in","check_out","guest_count","total_price","currency"]
+      properties:
+        property_id:
+          "$ref": "#/components/schemas/Id"
+        check_in:
+          type: "string"
+          format: "date"
+          example: "2027-01-08"
+        check_out:
+          type: "string"
+          format: "date"
+          example: "2027-01-11"
+        guest_count:
+          type: "integer"
+          minimum: 1
+          maximum: 2147483647
+          example: 2
+        total_price:
+          type: "number"
+          minimum: 0.01
+          maximum: 9999999999.99
+          multipleOf: 0.01
+          example: 10800
+        currency:
+          type: "string"
+          enum: ["RUB"]
+          example: "RUB"
+    PriceOverridePut:
+      type: "object"
+      additionalProperties: false
+      required: ["nightly_price"]
+      properties:
+        nightly_price:
+          "$ref": "#/components/schemas/Money"
+    PriceOverride:
+      type: "object"
+      additionalProperties: false
+      required: ["id","property_id","stay_date","nightly_price"]
+      properties:
+        id:
+          "$ref": "#/components/schemas/Id"
+        property_id:
+          "$ref": "#/components/schemas/Id"
+        stay_date:
+          type: "string"
+          format: "date"
+          example: "2027-01-08"
+        nightly_price:
+          "$ref": "#/components/schemas/Money"
+    BlockCreate:
+      type: "object"
+      additionalProperties: false
+      required: ["start_date","end_date"]
+      properties:
+        start_date:
+          type: "string"
+          format: "date"
+          example: "2027-01-08"
+        end_date:
+          type: "string"
+          format: "date"
+          example: "2027-01-11"
+    Block:
+      type: "object"
+      additionalProperties: false
+      required: ["id","property_id","start_date","end_date"]
+      properties:
+        id:
+          "$ref": "#/components/schemas/Id"
+        property_id:
+          "$ref": "#/components/schemas/Id"
+        start_date:
+          type: "string"
+          format: "date"
+          example: "2027-01-08"
+        end_date:
+          type: "string"
+          format: "date"
+          example: "2027-01-11"
+    BookingCreate:
+      type: "object"
+      additionalProperties: false
+      required: ["property_id","check_in","check_out","guest_count"]
+      properties:
+        property_id:
+          "$ref": "#/components/schemas/Id"
+        check_in:
+          type: "string"
+          format: "date"
+          example: "2027-01-08"
+        check_out:
+          type: "string"
+          format: "date"
+          example: "2027-01-11"
+        guest_count:
+          type: "integer"
+          minimum: 1
+          maximum: 2147483647
+          example: 2
+    BookingPatch:
+      type: "object"
+      additionalProperties: false
+      required: ["status"]
+      properties:
+        status:
+          type: "string"
+          enum: ["confirmed","rejected","cancelled"]
+          example: "cancelled"
+    Booking:
+      type: "object"
+      additionalProperties: false
+      required: ["id","guest_id","property_id","check_in","check_out","guest_count","status","total_price","created_at"]
+      properties:
+        id:
+          "$ref": "#/components/schemas/Id"
+        guest_id:
+          "$ref": "#/components/schemas/Id"
+        property_id:
+          "$ref": "#/components/schemas/Id"
+        check_in:
+          type: "string"
+          format: "date"
+          example: "2027-01-08"
+        check_out:
+          type: "string"
+          format: "date"
+          example: "2027-01-11"
+        guest_count:
+          type: "integer"
+          minimum: 1
+          maximum: 2147483647
+          example: 2
+        status:
+          type: "string"
+          enum: ["pending","confirmed","rejected","cancelled","completed"]
+          example: "pending"
+        total_price:
+          "$ref": "#/components/schemas/Money"
+        created_at:
+          type: "string"
+          format: "date-time"
+          example: "2027-01-01T10:00:00Z"
+  responses:
+    Error400:
+      description: "Некорректные данные или параметры."
+      content:
+        "application/json":
+          schema:
+            "$ref": "#/components/schemas/ErrorResponse"
+    Error401:
+      description: "Требуется действительная аутентификация или неверны учётные данные."
+      headers:
+        WWW-Authenticate:
+          schema:
+            type: "string"
+          example: "Bearer"
+      content:
+        "application/json":
+          schema:
+            "$ref": "#/components/schemas/ErrorResponse"
+    Error403:
+      description: "Роль или права владельца не позволяют выполнить операцию."
+      content:
+        "application/json":
+          schema:
+            "$ref": "#/components/schemas/ErrorResponse"
+    Error404:
+      description: "Ресурс не найден."
+      content:
+        "application/json":
+          schema:
+            "$ref": "#/components/schemas/ErrorResponse"
+    Error409:
+      description: "Конфликт с текущим состоянием ресурса."
+      content:
+        "application/json":
+          schema:
+            "$ref": "#/components/schemas/ErrorResponse"
+    Error500:
+      description: "Внутренняя ошибка сервера."
+      content:
+        "application/json":
+          schema:
+            "$ref": "#/components/schemas/ErrorResponse"
