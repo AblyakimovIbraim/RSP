@@ -1,0 +1,16 @@
+# В контекст передаются только файлы, необходимые Dockerfile.
+**
+!Dockerfile
+!requirements.txt
+!app/
+!app/**/
+!app/**/*.py
+
+# Исключения действуют и внутри каталога приложения.
+**/tests
+**/test_*.py
+**/*_test.py
+**/__pycache__
+**/.venv
+**/venv
+**/secrets

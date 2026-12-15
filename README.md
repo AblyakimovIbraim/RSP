@@ -40,3 +40,19 @@ cp .env.example .env
 
 - Health-check — [http://127.0.0.1:8000/api/v1/health](http://127.0.0.1:8000/api/v1/health).
 - Swagger UI — [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs).
+
+## ЛР №4. Запуск в Docker
+
+Выполните из корня проекта при запущенном Docker Engine. Для запуска нужны свободный порт `8000` на хосте и свободное имя `stayrent-lab04`.
+
+```powershell
+docker build -t stayrent:lab-04 .
+docker run --name stayrent-lab04 -d -p 127.0.0.1:8000:8000 -e HTTP_PORT=8000 -e APP_ENV=development stayrent:lab-04
+curl.exe -i http://127.0.0.1:8000/api/v1/health
+curl.exe -fsS -o NUL -w "%{http_code}\n" http://127.0.0.1:8000/docs
+docker logs stayrent-lab04
+docker stop stayrent-lab04
+docker rm stayrent-lab04
+```
+
+В контейнере Uvicorn слушает `0.0.0.0:8000`. Публикация порта ограничена интерфейсом `127.0.0.1` хоста. Настройки передаются через `-e`. Локальный `.env` для запуска контейнера не требуется. После удаления контейнера образ остаётся доступен для повторного запуска.

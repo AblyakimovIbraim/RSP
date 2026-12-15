@@ -13,4 +13,4 @@ app.include_router(create_health_router(HealthService(settings)))
 
 
 if __name__ == "__main__":
-    uvicorn.run(app, host="127.0.0.1", port=settings.http_port)
+    uvicorn.run(app, host=settings.http_host, port=settings.http_port)

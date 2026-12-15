@@ -15,6 +15,7 @@ class Settings:
     environment: str
     version: str
     http_port: int
+    http_host: str = "127.0.0.1"
 
 
 def load_settings() -> Settings:
@@ -32,4 +33,5 @@ def load_settings() -> Settings:
         environment=os.environ.get("APP_ENV", values.get("APP_ENV") or "development"),
         version=os.environ.get("APP_VERSION", values.get("APP_VERSION") or "1.0.0"),
         http_port=http_port,
+        http_host=os.environ.get("HTTP_HOST", values.get("HTTP_HOST") or "127.0.0.1"),
     )
