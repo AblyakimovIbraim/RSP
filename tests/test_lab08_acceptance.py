@@ -12,7 +12,6 @@ from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
 from argon2 import PasswordHasher
-from dotenv import dotenv_values
 from psycopg import connect
 import pytest
 
@@ -60,10 +59,10 @@ class Scenario:
 
 
 @pytest.fixture(scope="module")
-def scenario(jwt_login):
+def scenario(jwt_login, test_env):
     if os.environ.get("TEST_DB_NAME") != "stayrent_test" or "LAB08_HTTP_PORT" not in os.environ:
         pytest.skip("Укажите отдельную stayrent_test и LAB08_HTTP_PORT")
-    env = dotenv_values(".env")
+    env = test_env
     config = dict(host="127.0.0.1", port=env["DB_HOST_PORT"], user=env["DB_USER"],
                   password=env["DB_PASSWORD"], dbname="stayrent_test", autocommit=True)
     test = Scenario(f"http://127.0.0.1:{int(os.environ['LAB08_HTTP_PORT'])}/api/v1")
@@ -139,7 +138,7 @@ def test_p8_not_found(scenario):
     scenario.verify("P8", scenario.send("/properties/9223372036854775807"), 404, "NOT_FOUND")
 
 
-def test_p9_database_outage(scenario):
+def test_p9_database_outage(scenario, test_env):
     if os.environ.get("LAB08_STOP_DB") != "1":
         pytest.skip("П9 останавливает PostgreSQL. Для учебного проекта задайте LAB08_STOP_DB=1.")
 
@@ -155,22 +154,27 @@ def test_p9_database_outage(scenario):
     try:
         docker(*compose, "stop", "db")
         assert docker("inspect", "-f", "{{.State.Status}}", db) == "exited"
+        status, _, body = scenario.send("/health", actor=None)
+        assert status == 503 and body["status"] == body["db"] == "DOWN"
+        print("Health outage: HTTP 503, status=DOWN, db=DOWN")
         error = scenario.verify("P9", scenario.send(f"/properties/{scenario.ids['property']}", actor=None),
                                 500, "INTERNAL_ERROR")
         assert error["message"] == "internal server error" and "details" not in error
         logs = docker("logs", "--tail", "100", container)
-        record = f"requestId={error['requestId']} status=500 code=INTERNAL_ERROR"
-        assert record in logs and "Traceback" in logs.split(record, 1)[1]
-        assert dotenv_values(".env")["DB_PASSWORD"] not in logs
-        print(f"P9 log: {next(line for line in logs.splitlines() if record in line)}")
+        records = [json.loads(line) for line in logs.splitlines() if line.startswith("{")]
+        [record] = [row for row in records if row["requestId"] == error["requestId"]]
+        assert record["status"] == 500 and record["code"] == "INTERNAL_ERROR"
+        assert "Traceback" in record["trace"]
+        assert test_env["DB_PASSWORD"] not in logs and test_env["JWT_SECRET"] not in logs
+        print("P9 log:", {key: value for key, value in record.items() if key != "trace"})
     finally:
         docker(*compose, "start", "db")
         deadline = monotonic() + 40
         while monotonic() < deadline:
             try:
                 status, _, body = scenario.send("/health", actor=None)
-                if (status, body["db"]) == (200, "up"):
-                    print("P9 recovery: HTTP 200, db=up")
+                if status == 200 and body["status"] == body["db"] == "UP":
+                    print("Health recovery: HTTP 200, status=UP, db=UP")
                     break
             except (OSError, URLError):
                 pass

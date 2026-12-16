@@ -33,12 +33,16 @@ def create_auth_router(auth: AuthService) -> APIRouter:
     router = APIRouter(prefix="/api/v1/auth", tags=["Auth"], responses=ERRORS)
 
     @router.post("/register", status_code=201, response_model=UserResponse)
-    async def register(data: RegisterRequest) -> User:
-        return await auth.register(data.email, data.password.get_secret_value(), data.display_name, data.role)
+    async def register(data: RegisterRequest, request: Request) -> User:
+        password = data.password.get_secret_value()
+        request.state.password = password
+        return await auth.register(data.email, password, data.display_name, data.role)
 
     @router.post("/login", response_model=TokenResponse, responses={401: ACCESS_ERRORS[401]})
-    async def login(data: LoginRequest) -> TokenResponse:
-        token = await auth.login(data.email, data.password.get_secret_value())
+    async def login(data: LoginRequest, request: Request) -> TokenResponse:
+        password = data.password.get_secret_value()
+        request.state.password = password
+        token = await auth.login(data.email, password)
         return TokenResponse(accessToken=token)
 
     return router

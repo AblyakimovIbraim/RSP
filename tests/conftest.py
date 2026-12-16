@@ -1,9 +1,16 @@
 """Общий вход через реальный HTTP API для интеграционных фикстур."""
 
 import json
+import os
 from urllib.request import Request, urlopen
 
+from dotenv import dotenv_values
 import pytest
+
+
+@pytest.fixture(scope="session")
+def test_env():
+    return dotenv_values(os.environ.get("TEST_ENV_FILE", ".env"))
 
 
 @pytest.fixture(scope="session")

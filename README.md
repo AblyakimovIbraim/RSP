@@ -10,8 +10,8 @@
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=for-the-badge&logo=docker&logoColor=white)
 ![JWT](https://img.shields.io/badge/JWT-HS256-111827?style=for-the-badge&logo=jsonwebtokens)
 
-![Tests](https://img.shields.io/badge/Lab_9_tests-73_passed-238636)
-![Progress](https://img.shields.io/badge/Labs-9%2F10-0d9488)
+![Tests](https://img.shields.io/badge/Tests-76_passed-238636)
+![Progress](https://img.shields.io/badge/Labs-10%2F10-0d9488)
 
 **Серверное приложение для краткосрочной аренды недвижимости**
 
@@ -33,6 +33,7 @@ StayRent — учебный backend-проект по дисциплине «Р�
 - Транзакционная защита от двойного бронирования.
 - Ролевая модель доступа и проверка владельца ресурса.
 - Валидация DTO, единый формат ошибок и X-Request-ID.
+- Структурированный журнал HTTP-запросов с корреляцией по UUID.
 - PostgreSQL с миграциями, Docker Compose и диагностический health-check.
 
 ## Архитектура
@@ -87,27 +88,55 @@ openapi.yaml      # Контракт API
 
 ## Быстрый запуск
 
-Необходимы Git, Docker с Compose и Python 3.11 (для локальных тестов и генерации секрета).
+Необходимы Git, Docker с Compose и Python 3.11 для локальных тестов и настройки окружения.
 
 ```powershell
 git clone https://github.com/AblyakimovIbraim/RSP.git
 cd RSP
-Copy-Item .env.example .env
+git switch lab-10
 ```
 
-Копируйте шаблон только при отсутствии собственного `.env`. Укажите локальный `DB_PASSWORD` из латинских букв и цифр, свободные порты и случайный `JWT_SECRET` не короче 32 байт. Сгенерировать секрет можно локально:
+Для клонирования итоговой версии нужна опубликованная ветка `lab-10`. В уже открытой рабочей копии с итоговыми файлами начните с локальной настройки. Следующая команда сохраняет существующий `.env` и записывает случайные секреты только в новый файл:
 
 ```powershell
-py -3.11 -c "import secrets; print(secrets.token_urlsafe(48))"
+@'
+from pathlib import Path
+from secrets import token_hex, token_urlsafe
+target = Path(".env")
+if not target.exists():
+    template = Path(".env.example").read_text(encoding="utf-8")
+    template = template.replace("DB_PASSWORD=ReplaceWithLocalPassword", "DB_PASSWORD=" + token_hex(24))
+    template = template.replace("JWT_SECRET=replace-me", "JWT_SECRET=" + token_urlsafe(48))
+    with target.open("x", encoding="utf-8") as file:
+        file.write(template)
+'@ | py -3.11 -B -
 ```
 
-Вставьте результат в локальный `.env`, установите `JWT_TTL=3600`. Не публикуйте секрет и сам файл `.env`.
+Укажите свободные `HTTP_PORT` и `DB_HOST_PORT`, если стандартные порты заняты.
 
 ```powershell
 docker compose up --build -d
 docker compose ps -a
 curl.exe -i http://127.0.0.1:8000/api/v1/health
+curl.exe -i "http://127.0.0.1:8000/api/v1/properties?limit=2"
 ```
+
+Приложение готово, когда `app` и `db` имеют состояние `healthy`, а `migrate` завершился с кодом `0`. Health-check возвращает `200` с `status: UP` и `db: UP`, а при недоступности PostgreSQL — `503` с `status: DOWN` и `db: DOWN`.
+
+### Переменные окружения
+
+| Переменная | Значение шаблона и назначение |
+|---|---|
+| `APP_NAME`, `APP_VERSION` | `StayRent REST API`, `1.0.0`. Название и версия API |
+| `APP_ENV` | `development`. Название окружения в health-check |
+| `HTTP_HOST` | `127.0.0.1` при локальном запуске. Compose задаёт внутри контейнера `0.0.0.0` |
+| `HTTP_PORT` | `8000`. HTTP-порт. На хосте Compose публикует его только на loopback |
+| `DB_HOST`, `DB_PORT` | `127.0.0.1:5432` для локального Python. Compose задаёт `db:5432` |
+| `DB_HOST_PORT` | `5432`. Порт PostgreSQL на loopback хоста |
+| `DB_USER`, `DB_NAME` | `stayrent`, `stayrent`. Пользователь и база |
+| `DB_PASSWORD` | Локальный случайный пароль из латинских букв и цифр |
+| `DB_MAX_CONNS` | `5`. Верхняя граница пула приложения |
+| `JWT_SECRET`, `JWT_TTL` | Локальный случайный ключ от 32 байт и срок токена в секундах, `3600` в шаблоне |
 
 | Адрес | Назначение |
 | --- | --- |
@@ -119,7 +148,7 @@ curl.exe -i http://127.0.0.1:8000/api/v1/health
 
 ## Документация API
 
-Проектный контракт: [openapi.yaml](openapi.yaml). Фактически доступные маршруты текущей сборки отображаются в Swagger UI.
+Рабочий контракт [openapi.yaml](openapi.yaml) соответствует Swagger UI. Ранний проектный контракт с запланированными операциями сохранён в [docs/openapi-design.yaml](docs/openapi-design.yaml).
 
 | Метод | Маршрут | Назначение |
 | --- | --- | --- |
@@ -137,17 +166,30 @@ curl.exe -i http://127.0.0.1:8000/api/v1/health
 
 Для защищённых операций передавайте `Authorization: Bearer <accessToken>`.
 
+```powershell
+curl.exe -i -H "Authorization: Bearer $token" "http://127.0.0.1:8000/api/v1/bookings/$bookingId"
+```
+
+Для примера получите `$token` из `accessToken` ответа входа и подставьте ID принадлежащего вам бронирования. [Пример входа в PowerShell](docs/laboratory-guide.md#лр-9-jwt-и-права-доступа).
+
 ## Тестирование
 
-По результатам прогона ЛР №9 успешно выполнены **73 теста**: 54 регрессионных, 10 новых HTTP-тестов и 9 приёмочных проверок.
+Итоговый прогон ЛР №6–10 — **76 успешных тестов**. В него входят модульные, HTTP, интеграционные и E2E-проверки с реальными JWT.
+
+Подготовьте виртуальное окружение и зависимости:
 
 ```powershell
 py -3.11 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt -r requirements-dev.txt
-.\.venv\Scripts\python.exe -B -m pytest -vv tests/test_auth_http.py tests/test_http_errors.py
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 ```
 
-Эти HTTP-тесты не требуют PostgreSQL. Для полного регресса и приёмочных проверок используйте отдельную тестовую базу и инструкции из [руководства по лабораторным](docs/laboratory-guide.md#лр-9-jwt-и-права-доступа).
+Одна команда создаёт отдельный Compose-проект с новым томом и свободными портами, применяет миграции, запускает все тесты ЛР №6–10 и проверяет OpenAPI:
+
+```powershell
+.\.venv\Scripts\python.exe -B scripts/test_lab10.py
+```
+
+Сценарий использует отдельную `stayrent_test` и останавливает только её PostgreSQL при проверке отказа. Параметр `--no-cache` принудительно пересобирает образ, `--keep` оставляет учебный стек запущенным для снимков экрана. [Отчёт ЛР №10](docs/lab-10.md).
 
 ## Лабораторные работы
 
@@ -162,9 +204,11 @@ py -3.11 -m venv .venv
 | 07 | Service Layer и CRUD | [lab-07](https://github.com/AblyakimovIbraim/RSP/tree/lab-07) | Выполнено |
 | 08 | Валидация и обработка ошибок | [lab-08](https://github.com/AblyakimovIbraim/RSP/tree/lab-08) | Выполнено |
 | 09 | JWT и ролевая модель | [lab-09](https://github.com/AblyakimovIbraim/RSP/tree/lab-09) | Выполнено |
-| 10 | Тестирование и финальная сборка | — | Запланировано |
+| 10 | Тестирование и финальная сборка | [lab-10](docs/lab-10.md) | Выполнено |
 
 Подробные команды и инструкции: [руководство по лабораторным](docs/laboratory-guide.md).
+
+Отчёты: [ЛР 5](docs/lab-05.md) · [ЛР 6](docs/lab-06.md) · [ЛР 7](docs/lab-07.md) · [ЛР 8](docs/lab-08.md) · [ЛР 9](docs/lab-09.md) · [ЛР 10](docs/lab-10.md).
 
 ## Автор
 

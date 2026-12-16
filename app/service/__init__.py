@@ -10,12 +10,12 @@ from app.config import Settings
 
 @dataclass(frozen=True)
 class HealthResponse:
-    status: Literal["pass", "fail"]
+    status: Literal["UP", "DOWN"]
     app_name: str
     version: str
     environment: str
     uptime: float
-    db: Literal["up", "down"]
+    db: Literal["UP", "DOWN"]
 
 
 class HealthService:
@@ -25,12 +25,12 @@ class HealthService:
         self.started_at = monotonic()
 
     async def get_health(self) -> HealthResponse:
-        available = await self.check_database()
+        state = "UP" if await self.check_database() else "DOWN"
         return HealthResponse(
-            status="pass" if available else "fail",
+            status=state,
             app_name=self.settings.app_name,
             version=self.settings.version,
             environment=self.settings.environment,
             uptime=monotonic() - self.started_at,
-            db="up" if available else "down",
+            db=state,
         )

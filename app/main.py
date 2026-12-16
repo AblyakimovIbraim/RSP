@@ -1,6 +1,7 @@
 """Сборка приложения и локальный запуск Uvicorn."""
 
 from contextlib import asynccontextmanager
+from copy import deepcopy
 
 from fastapi import FastAPI
 import uvicorn
@@ -47,4 +48,12 @@ app.include_router(create_resource_router(
 
 
 if __name__ == "__main__":
-    uvicorn.run(app, host=settings.http_host, port=settings.http_port)
+    log_config = deepcopy(uvicorn.config.LOGGING_CONFIG)
+    log_config["formatters"]["json_message"] = {"format": "%(message)s"}
+    log_config["handlers"]["stayrent_http"] = {
+        "class": "logging.StreamHandler", "formatter": "json_message", "stream": "ext://sys.stdout",
+    }
+    log_config["loggers"]["stayrent.http"] = {
+        "handlers": ["stayrent_http"], "level": "INFO", "propagate": False,
+    }
+    uvicorn.run(app, host=settings.http_host, port=settings.http_port, access_log=False, log_config=log_config)

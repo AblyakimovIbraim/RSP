@@ -57,6 +57,20 @@ services:
       JWT_TTL: ${JWT_TTL:?Set JWT_TTL in .env}
     ports:
       - "127.0.0.1:${HTTP_PORT:-8000}:${HTTP_PORT:-8000}"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          import json, os, urllib.request
+          with urllib.request.urlopen("http://127.0.0.1:" + os.environ["HTTP_PORT"] + "/api/v1/health", timeout=4) as response:
+              payload = json.load(response)
+              assert response.status == 200 and payload["status"] == payload["db"] == "UP"
+      interval: 5s
+      timeout: 5s
+      start_period: 10s
+      retries: 5
     depends_on:
       db:
         condition: service_healthy

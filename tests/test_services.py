@@ -10,7 +10,7 @@ import pytest
 
 from app.domain.errors import ErrInvalidInput
 from app.domain.models import Booking, BookingDraft, Property, User
-from app.service.bookings import BookingService
+from app.service.bookings import BookingService, calculate_total
 from app.service.properties import PropertyService
 
 
@@ -92,3 +92,23 @@ def test_property_service_passes_page_to_repository():
     catalog = CatalogStub()
     service = PropertyService(catalog, None)
     assert asyncio.run(service.list(2, 4)) == [catalog.property]
+
+
+def test_booking_rejects_equal_dates_before_accessing_repository():
+    def transaction():
+        raise AssertionError("Хранилище не должно использоваться для пустого интервала")
+
+    service = BookingService(transaction)
+    draft = BookingDraft(property_id=5, guest_id=2, check_in=date(2030, 5, 10),
+                         check_out=date(2030, 5, 10), guest_count=1)
+    with pytest.raises(ErrInvalidInput, match="предшествовать"):
+        asyncio.run(service.create(draft))
+
+
+def test_weekly_price_counts_two_weekend_nights_and_excludes_checkout():
+    prop = CatalogStub().property.model_copy(update={
+        "base_nightly_price": Decimal("1000"), "weekend_markup_percent": Decimal("50"),
+    })
+    draft = BookingDraft(property_id=5, guest_id=2, check_in=date(2030, 5, 11),
+                         check_out=date(2030, 5, 18), guest_count=1)
+    assert calculate_total(draft, prop, {date(2030, 5, 12): Decimal("1300")}) == Decimal("7800")

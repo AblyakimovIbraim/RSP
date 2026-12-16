@@ -1,8 +1,10 @@
 """Классификация ошибок и корреляция ответов с журналом."""
 
 from datetime import datetime, timezone
+import json
 import logging
 import re
+from time import perf_counter
 import traceback
 from uuid import uuid4
 
@@ -16,7 +18,7 @@ from app.domain.errors import (
     DomainError, ErrAlreadyExists, ErrConflict, ErrForbidden, ErrInvalidInput, ErrNotFound, ErrUnauthorized,
 )
 
-LOGGER = logging.getLogger("uvicorn.error")
+LOGGER = logging.getLogger("stayrent.http")
 REQUEST_ID_HEADER = "X-Request-ID"
 REQUEST_ID_DOC = {"schema": {"type": "string", "format": "uuid"}, "description": "Идентификатор запроса."}
 DOMAIN_STATUS = {
@@ -57,8 +59,7 @@ def error_response(
         code=code, message=message, details=details, requestId=request.state.request_id,
         timestamp=datetime.now(timezone.utc),
     ))
-    if status < 500:
-        LOGGER.info("requestId=%s status=%s code=%s", request.state.request_id, status, code)
+    request.state.error_code = code
     return JSONResponse(status_code=status, content=body.model_dump(mode="json", exclude_none=True), headers=headers)
 
 
@@ -78,22 +79,43 @@ def install_error_handlers(app: FastAPI, secrets: tuple[str, ...] = ()) -> None:
     def internal_error(request: Request, error: Exception) -> JSONResponse:
         stack = "".join(traceback.TracebackException.from_exception(error).format())
         authorization = request.headers.get("Authorization", "")
-        for secret in (*secrets, authorization, authorization.partition(" ")[2]):
+        password = getattr(request.state, "password", "")
+        for secret in (*secrets, password, authorization, authorization.partition(" ")[2]):
             if secret:
                 stack = stack.replace(secret, "[redacted]")
         stack = CREDENTIAL_URL.sub(r"\1[redacted]@", stack)
         stack = CREDENTIAL_VALUE.sub(r"\1[redacted]", stack)
-        LOGGER.error("requestId=%s status=500 code=INTERNAL_ERROR\n%s", request.state.request_id, stack.rstrip())
+        request.state.error_trace = stack.rstrip()
         return error_response(request, 500, "INTERNAL_ERROR", "internal server error")
 
     @app.middleware("http")
     async def identify_request(request: Request, call_next):
+        started = perf_counter()
         request.state.request_id = uuid4()
         try:
             response = await call_next(request)
         except Exception as error:
             response = internal_error(request, error)
         response.headers[REQUEST_ID_HEADER] = str(request.state.request_id)
+        route = request.scope.get("route")
+        # Шаблон маршрута исключает произвольные значения пути и query string.
+        event = {
+            "requestId": str(request.state.request_id),
+            "method": request.method,
+            "path": getattr(route, "path", "/{unmatched}"),
+            "status": response.status_code,
+            "latency_ms": round((perf_counter() - started) * 1000, 3),
+        }
+        actor = getattr(request.state, "actor", None)
+        if actor is not None:
+            event["userId"] = actor.id
+        code = getattr(request.state, "error_code", None)
+        if code is not None:
+            event["code"] = code
+        trace = getattr(request.state, "error_trace", None)
+        if trace is not None:
+            event["trace"] = trace
+        LOGGER.info("%s", json.dumps(event, ensure_ascii=False))
         return response
 
     @app.exception_handler(DomainError)

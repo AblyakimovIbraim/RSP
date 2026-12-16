@@ -1,5 +1,6 @@
 """HTTP-контракт ЛР №8 с заглушками вместо PostgreSQL."""
 
+import json
 import logging
 from secrets import token_urlsafe
 from uuid import UUID, uuid4
@@ -44,7 +45,7 @@ class UsersStub:
 
 @pytest.fixture
 def client(caplog):
-    caplog.set_level(logging.INFO, logger="uvicorn.error")
+    caplog.set_level(logging.INFO, logger="stayrent.http")
     app = FastAPI()
     install_error_handlers(app, secrets=("demo-db-secret",))
     users = UsersStub()
@@ -64,7 +65,9 @@ def assert_error(response, caplog, status, code):
     identifier = response.headers["X-Request-ID"]
     assert str(UUID(identifier)) == identifier == error["requestId"]
     assert error["timestamp"].endswith("Z")
-    assert any(f"requestId={identifier} status={status} code={code}" in r.message for r in caplog.records)
+    [record] = [json.loads(r.message) for r in caplog.records
+                if r.name == "stayrent.http" and identifier in r.message]
+    assert (record["requestId"], record["status"], record["code"]) == (identifier, status, code)
     assert error["code"] == code
     return error
 
@@ -86,7 +89,8 @@ def test_internal_error_logs_a_redacted_trace_with_same_id(client, caplog):
     error = assert_error(response, caplog, 500, "INTERNAL_ERROR")
     assert error["message"] == "internal server error" and "details" not in error
     assert "internal implementation marker" not in client_text and "demo-db-secret" not in client_text
-    log = next(record.message for record in caplog.records if error["requestId"] in record.message)
+    log = next(json.loads(record.message)["trace"] for record in caplog.records
+               if record.name == "stayrent.http" and error["requestId"] in record.message)
     assert all(text in log for text in ("Traceback", "ValueError", "RuntimeError", "internal implementation marker"))
     assert "demo-db-secret" not in log and "password=[redacted]" in log
 

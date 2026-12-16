@@ -1,1194 +1,1335 @@
-openapi: "3.0.3"
+openapi: 3.1.0
 info:
-  title: "StayRent REST API"
-  version: "1.0.0"
-  description: "API сервиса краткосрочной аренды недвижимости."
-servers: [{"url":"http://localhost:8000/api/v1"}]
+  title: StayRent REST API
+  version: 1.0.0
 paths:
-  "/health":
+  /health:
     get:
-      tags: ["Health"]
-      operationId: "getHealth"
-      summary: "Проверка состояния приложения"
-      description: "Проверяет PostgreSQL запросом SELECT 1. Доступно также без префикса API."
-      servers: [{"url":"http://localhost:8000/api/v1"},{"url":"http://localhost:8000"}]
-      security: []
+      tags:
+      - Health
+      summary: Get Health
+      operationId: get_health_health_get
       responses:
-        "200":
-          description: "Приложение и PostgreSQL доступны: status=pass, db=up."
-          headers:
-            X-Request-ID:
-              "$ref": "#/components/headers/RequestId"
+        '200':
+          description: Successful Response
           content:
-            "application/json":
+            application/json:
               schema:
-                "$ref": "#/components/schemas/HealthResponse"
-        "503":
-          description: "PostgreSQL недоступна: status=fail, db=down."
+                $ref: '#/components/schemas/HealthResponse'
           headers:
-            X-Request-ID:
-              "$ref": "#/components/headers/RequestId"
-          content:
-            "application/json":
-              schema:
-                "$ref": "#/components/schemas/HealthResponse"
-  "/auth/register":
-    post:
-      tags: ["Auth"]
-      operationId: "register"
-      summary: "Регистрация"
-      description: "Доступ: публичный. Email нормализуется, дубликат даёт 409. Разрешены guest и host. В ответе только данные аккаунта."
-      security: []
-      requestBody:
-        required: true
-        content:
-          "application/json":
-            schema:
-              "$ref": "#/components/schemas/RegisterRequest"
-      responses:
-        "201":
-          description: "Ресурс создан."
-          headers:
-            X-Request-ID:
-              "$ref": "#/components/headers/RequestId"
-          content:
-            "application/json":
-              schema:
-                "$ref": "#/components/schemas/User"
-        "400":
-          "$ref": "#/components/responses/Error400"
-        "409":
-          "$ref": "#/components/responses/Error409"
-        "500":
-          "$ref": "#/components/responses/Error500"
-  "/auth/login":
-    post:
-      tags: ["Auth"]
-      operationId: "login"
-      summary: "Вход и получение JWT"
-      description: "Доступ: Публичный. Неверные учётные данные дают 401."
-      security: []
-      requestBody:
-        required: true
-        content:
-          "application/json":
-            schema:
-              "$ref": "#/components/schemas/LoginRequest"
-      responses:
-        "200":
-          description: "Успешный ответ."
-          headers:
-            X-Request-ID:
-              "$ref": "#/components/headers/RequestId"
-          content:
-            "application/json":
-              schema:
-                "$ref": "#/components/schemas/Token"
-        "400":
-          "$ref": "#/components/responses/Error400"
-        "401":
-          "$ref": "#/components/responses/Error401"
-        "500":
-          "$ref": "#/components/responses/Error500"
-  "/property-types":
-    get:
-      tags: ["Properties"]
-      operationId: "listPropertyTypes"
-      summary: "Список типов жилья"
-      description: "Доступ: Публичный. Справочник используется при создании и редактировании жилья."
-      security: []
-      responses:
-        "200":
-          description: "Успешный ответ."
-          headers:
-            X-Request-ID:
-              "$ref": "#/components/headers/RequestId"
-          content:
-            "application/json":
-              schema:
-                type: "array"
-                items:
-                  "$ref": "#/components/schemas/PropertyType"
-        "500":
-          "$ref": "#/components/responses/Error500"
-    post:
-      tags: ["Properties"]
-      operationId: "createPropertyType"
-      summary: "Создание типа недвижимости"
-      description: "Доступ: только admin."
-      security: [{"bearerAuth":[]}]
-      requestBody:
-        required: true
-        content:
-          "application/json":
-            schema:
-              "$ref": "#/components/schemas/PropertyTypeCreate"
-      responses:
-        "201":
-          description: "Тип жилья создан."
-          headers:
-            X-Request-ID:
-              "$ref": "#/components/headers/RequestId"
-          content:
-            "application/json":
-              schema:
-                "$ref": "#/components/schemas/PropertyType"
-        "400":
-          "$ref": "#/components/responses/Error400"
-        "401":
-          "$ref": "#/components/responses/Error401"
-        "403":
-          "$ref": "#/components/responses/Error403"
-        "409":
-          "$ref": "#/components/responses/Error409"
-        "500":
-          "$ref": "#/components/responses/Error500"
-  "/properties":
-    get:
-      tags: ["Properties"]
-      operationId: "listProperties"
-      summary: "Список активного жилья"
-      description: "ЛР №7. Общедоступная выборка по возрастанию id. Фильтры поиска остаются проектной частью контракта."
-      security: []
-      parameters: [{"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":100,"default":20}},{"name":"offset","in":"query","schema":{"type":"integer","format":"int64","minimum":0,"maximum":9223372036854775807,"default":0}}]
-      x-planned-parameters: [{"name":"city","in":"query","schema":{"type":"string","minLength":1}},{"name":"property_type_id","in":"query","schema":{"$ref":"#/components/schemas/Id"}},{"name":"check_in","in":"query","schema":{"type":"string","format":"date"}},{"name":"check_out","in":"query","schema":{"type":"string","format":"date"}},{"name":"guest_count","in":"query","schema":{"type":"integer","minimum":1}}]
-      responses:
-        "200":
-          description: "Успешный ответ."
-          headers:
-            X-Request-ID:
-              "$ref": "#/components/headers/RequestId"
-          content:
-            "application/json":
-              schema:
-                type: "array"
-                items:
-                  "$ref": "#/components/schemas/Property"
-        "400":
-          "$ref": "#/components/responses/Error400"
-        "500":
-          "$ref": "#/components/responses/Error500"
-    post:
-      tags: ["Properties"]
-      operationId: "createProperty"
-      summary: "Создание жилья"
-      description: "Доступ: host. Владелец определяется по Bearer JWT. Несуществующий тип жилья даёт 404."
-      security: [{"bearerAuth":[]}]
-      requestBody:
-        required: true
-        content:
-          "application/json":
-            schema:
-              "$ref": "#/components/schemas/PropertyCreate"
-      responses:
-        "201":
-          description: "Ресурс создан."
-          headers:
-            X-Request-ID:
-              "$ref": "#/components/headers/RequestId"
-            Location:
+            X-Request-ID: &id001
               schema:
                 type: string
-              example: "/api/v1/properties/42"
+                format: uuid
+              description: Идентификатор запроса.
+        '503':
+          description: PostgreSQL недоступна.
           content:
-            "application/json":
+            application/json:
               schema:
-                "$ref": "#/components/schemas/Property"
-        "400":
-          "$ref": "#/components/responses/Error400"
-        "401":
-          "$ref": "#/components/responses/Error401"
-        "403":
-          "$ref": "#/components/responses/Error403"
-        "404":
-          "$ref": "#/components/responses/Error404"
-        "500":
-          "$ref": "#/components/responses/Error500"
-  "/properties/{id}":
-    get:
-      tags: ["Properties"]
-      operationId: "getProperty"
-      summary: "Карточка активного жилья"
-      description: "Доступ: Публичный. Неактивный или отсутствующий объект даёт 404."
-      security: []
-      parameters: [{"name":"id","in":"path","required":true,"description":"Идентификатор ресурса в пути.","schema":{"$ref":"#/components/schemas/Id"}}]
-      responses:
-        "200":
-          description: "Успешный ответ."
+                $ref: '#/components/schemas/HealthResponse'
           headers:
-            X-Request-ID:
-              "$ref": "#/components/headers/RequestId"
+            X-Request-ID: *id001
+        '500':
+          description: Internal Server Error
           content:
-            "application/json":
+            application/json:
               schema:
-                "$ref": "#/components/schemas/Property"
-        "400":
-          "$ref": "#/components/responses/Error400"
-        "404":
-          "$ref": "#/components/responses/Error404"
-        "500":
-          "$ref": "#/components/responses/Error500"
-    put:
-      tags: ["Properties"]
-      operationId: "replaceProperty"
-      summary: "Полная замена своего жилья"
-      description: "Все редактируемые поля заменяет хозяин объекта или admin. Владелец сохраняется."
-      security: [{"bearerAuth":[]}]
-      parameters: [{"name":"id","in":"path","required":true,"schema":{"$ref":"#/components/schemas/Id"}}]
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-ID: *id001
+  /api/v1/health:
+    get:
+      tags:
+      - Health
+      summary: Get Health
+      operationId: get_health_api_v1_health_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+          headers:
+            X-Request-ID: *id001
+        '503':
+          description: PostgreSQL недоступна.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+          headers:
+            X-Request-ID: *id001
+        '500':
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-ID: *id001
+  /api/v1/auth/register:
+    post:
+      tags:
+      - Auth
+      summary: Register
+      operationId: register_api_v1_auth_register_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+          headers:
+            X-Request-ID: *id001
+        '400':
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-ID: *id001
+        '404':
+          description: Not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-ID: *id001
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-ID: *id001
+        '500':
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-ID: *id001
+        4XX:
+          description: Client Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-ID: *id001
+  /api/v1/auth/login:
+    post:
+      tags:
+      - Auth
+      summary: Login
+      operationId: login_api_v1_auth_login_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+          headers:
+            X-Request-ID: *id001
+        '400':
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-ID: *id001
+        '404':
+          description: Not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-ID: *id001
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-ID: *id001
+        '500':
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-ID: *id001
+        4XX:
+          description: Client Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-ID: *id001
+        '401':
+          description: Unauthorized
+          headers:
+            WWW-Authenticate:
+              schema:
+                type: string
+            X-Request-ID: *id001
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/property-types:
+    post:
+      tags:
+      - Properties
+      summary: Create Property Type
+      operationId: create_property_type_api_v1_property_types_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PropertyTypeCreate'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PropertyTypeResponse'
+          headers:
+            X-Request-ID: *id001
+        '400':
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-ID: *id001
+        '404':
+          description: Not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-ID: *id001
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-ID: *id001
+        '500':
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-ID: *id001
+        4XX:
+          description: Client Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-ID: *id001
+        '401':
+          description: Unauthorized
+          headers:
+            WWW-Authenticate:
+              schema:
+                type: string
+            X-Request-ID: *id001
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-ID: *id001
+      security:
+      - bearerAuth: []
+  /api/v1/properties:
+    post:
+      tags:
+      - Properties
+      summary: Create Property
+      operationId: create_property_api_v1_properties_post
+      security:
+      - bearerAuth: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              "$ref": "#/components/schemas/PropertyCreate"
+              $ref: '#/components/schemas/PropertyWrite'
       responses:
-        "200":
-          description: "Жильё обновлено."
-          headers:
-            X-Request-ID:
-              "$ref": "#/components/headers/RequestId"
+        '201':
+          description: Successful Response
           content:
             application/json:
               schema:
-                "$ref": "#/components/schemas/Property"
-        "400":
-          "$ref": "#/components/responses/Error400"
-        "401":
-          "$ref": "#/components/responses/Error401"
-        "403":
-          "$ref": "#/components/responses/Error403"
-        "404":
-          "$ref": "#/components/responses/Error404"
-        "409":
-          "$ref": "#/components/responses/Error409"
-        "500":
-          "$ref": "#/components/responses/Error500"
-    delete:
-      tags: ["Properties"]
-      operationId: "deleteProperty"
-      summary: "Удаление своего жилья"
-      description: "Удаление выполняет хозяин объекта или admin. Ссылки на объект препятствуют удалению."
-      security: [{"bearerAuth":[]}]
-      parameters: [{"name":"id","in":"path","required":true,"schema":{"$ref":"#/components/schemas/Id"}}]
-      responses:
-        "204":
-          description: "Жильё удалено. Тело ответа отсутствует."
+                $ref: '#/components/schemas/PropertyResponse'
           headers:
-            X-Request-ID:
-              "$ref": "#/components/headers/RequestId"
-        "400":
-          "$ref": "#/components/responses/Error400"
-        "401":
-          "$ref": "#/components/responses/Error401"
-        "403":
-          "$ref": "#/components/responses/Error403"
-        "404":
-          "$ref": "#/components/responses/Error404"
-        "409":
-          "$ref": "#/components/responses/Error409"
-        "500":
-          "$ref": "#/components/responses/Error500"
-    patch:
-      tags: ["Properties"]
-      operationId: "patchProperty"
-      summary: "Изменение своего жилья"
-      description: "Доступ: host, владелец жилья. Меняются только переданные поля. is_active=false прекращает приём новых заявок и сохраняет существующие. Изменения выполняются под блокировкой объекта."
-      security: [{"bearerAuth":[]}]
-      parameters: [{"name":"id","in":"path","required":true,"description":"Идентификатор ресурса в пути.","schema":{"$ref":"#/components/schemas/Id"}}]
-      requestBody:
-        required: true
-        content:
-          "application/json":
-            schema:
-              "$ref": "#/components/schemas/PropertyPatch"
-      responses:
-        "200":
-          description: "Успешный ответ."
-          headers:
-            X-Request-ID:
-              "$ref": "#/components/headers/RequestId"
-          content:
-            "application/json":
-              schema:
-                "$ref": "#/components/schemas/Property"
-        "400":
-          "$ref": "#/components/responses/Error400"
-        "401":
-          "$ref": "#/components/responses/Error401"
-        "403":
-          "$ref": "#/components/responses/Error403"
-        "404":
-          "$ref": "#/components/responses/Error404"
-        "500":
-          "$ref": "#/components/responses/Error500"
-  "/properties/{id}/calendar":
-    get:
-      tags: ["Calendar"]
-      operationId: "getCalendar"
-      summary: "Календарь занятости"
-      description: "Доступ: Публичный. Для активного объекта учитываются блокировки хозяина, pending и confirmed. Период полуоткрытый."
-      security: []
-      parameters: [{"name":"id","in":"path","required":true,"description":"Идентификатор ресурса в пути.","schema":{"$ref":"#/components/schemas/Id"}},{"name":"start_date","in":"query","required":true,"description":"Начало периода, включительно.","schema":{"type":"string","format":"date","example":"2027-01-08"}},{"name":"end_date","in":"query","required":true,"description":"Конец периода, исключительно, позже начала.","schema":{"type":"string","format":"date","example":"2027-01-11"}}]
-      responses:
-        "200":
-          description: "Успешный ответ."
-          headers:
-            X-Request-ID:
-              "$ref": "#/components/headers/RequestId"
-          content:
-            "application/json":
-              schema:
-                "$ref": "#/components/schemas/Calendar"
-        "400":
-          "$ref": "#/components/responses/Error400"
-        "404":
-          "$ref": "#/components/responses/Error404"
-        "500":
-          "$ref": "#/components/responses/Error500"
-  "/properties/{id}/quote":
-    get:
-      tags: ["Pricing"]
-      operationId: "getQuote"
-      summary: "Предварительный расчёт цены"
-      description: "Доступ: Публичный. Для активного объекта проверяются вместимость, даты и занятость. Прошедший заезд даёт 400, занятость даёт 409. Специальная цена заменяет тариф ночи, иначе действует базовая цена с наценкой в субботу и воскресенье. Ночь округляется до копеек ROUND_HALF_UP и включается в сумму, если её дата входит в [check_in, check_out)."
-      security: []
-      parameters: [{"name":"id","in":"path","required":true,"description":"Идентификатор ресурса в пути.","schema":{"$ref":"#/components/schemas/Id"}},{"name":"check_in","in":"query","required":true,"description":"Дата заезда, включительно.","schema":{"type":"string","format":"date","example":"2027-01-08"}},{"name":"check_out","in":"query","required":true,"description":"Дата выезда, исключительно.","schema":{"type":"string","format":"date","example":"2027-01-11"}},{"name":"guest_count","in":"query","required":true,"description":"Число гостей.","schema":{"type":"integer","minimum":1,"maximum":2147483647,"example":2}}]
-      responses:
-        "200":
-          description: "Успешный ответ."
-          headers:
-            X-Request-ID:
-              "$ref": "#/components/headers/RequestId"
-          content:
-            "application/json":
-              schema:
-                "$ref": "#/components/schemas/Quote"
-        "400":
-          "$ref": "#/components/responses/Error400"
-        "404":
-          "$ref": "#/components/responses/Error404"
-        "409":
-          "$ref": "#/components/responses/Error409"
-        "500":
-          "$ref": "#/components/responses/Error500"
-  "/properties/{id}/price-overrides/{date}":
-    put:
-      tags: ["Pricing"]
-      operationId: "putPriceOverride"
-      summary: "Установка специальной цены"
-      description: "Доступ: host, владелец жилья. Создаёт или полностью заменяет тариф указанной ночи. Цена существующих бронирований сохраняется. Используется блокировка объекта."
-      security: [{"bearerAuth":[]}]
-      parameters: [{"name":"id","in":"path","required":true,"description":"Идентификатор ресурса в пути.","schema":{"$ref":"#/components/schemas/Id"}},{"name":"date","in":"path","required":true,"description":"Дата ночи, ключ тарифа вместе с идентификатором жилья.","schema":{"type":"string","format":"date","example":"2027-01-08"}}]
-      requestBody:
-        required: true
-        content:
-          "application/json":
-            schema:
-              "$ref": "#/components/schemas/PriceOverridePut"
-      responses:
-        "200":
-          description: "Существующий тариф заменён."
-          headers:
-            X-Request-ID:
-              "$ref": "#/components/headers/RequestId"
-          content:
-            "application/json":
-              schema:
-                "$ref": "#/components/schemas/PriceOverride"
-        "201":
-          description: "Тариф создан."
-          headers:
-            X-Request-ID:
-              "$ref": "#/components/headers/RequestId"
-          content:
-            "application/json":
-              schema:
-                "$ref": "#/components/schemas/PriceOverride"
-        "400":
-          "$ref": "#/components/responses/Error400"
-        "401":
-          "$ref": "#/components/responses/Error401"
-        "403":
-          "$ref": "#/components/responses/Error403"
-        "404":
-          "$ref": "#/components/responses/Error404"
-        "500":
-          "$ref": "#/components/responses/Error500"
-    delete:
-      tags: ["Pricing"]
-      operationId: "deletePriceOverride"
-      summary: "Удаление специальной цены"
-      description: "Доступ: host, владелец жилья. Удаляет тариф под блокировкой объекта. Последующие расчёты используют базовый тариф и наценку. Отсутствующий тариф даёт 404."
-      security: [{"bearerAuth":[]}]
-      parameters: [{"name":"id","in":"path","required":true,"description":"Идентификатор ресурса в пути.","schema":{"$ref":"#/components/schemas/Id"}},{"name":"date","in":"path","required":true,"description":"Дата ночи, ключ тарифа вместе с идентификатором жилья.","schema":{"type":"string","format":"date","example":"2027-01-08"}}]
-      responses:
-        "204":
-          description: "Ресурс удалён. Тело ответа отсутствует."
-          headers:
-            X-Request-ID:
-              "$ref": "#/components/headers/RequestId"
-        "400":
-          "$ref": "#/components/responses/Error400"
-        "401":
-          "$ref": "#/components/responses/Error401"
-        "403":
-          "$ref": "#/components/responses/Error403"
-        "404":
-          "$ref": "#/components/responses/Error404"
-        "500":
-          "$ref": "#/components/responses/Error500"
-  "/properties/{id}/blocks":
-    get:
-      tags: ["Calendar"]
-      operationId: "listBlocks"
-      summary: "Список блокировок хозяина"
-      description: "Доступ: host, владелец жилья. Возвращает блокировки указанного объекта."
-      security: [{"bearerAuth":[]}]
-      parameters: [{"name":"id","in":"path","required":true,"description":"Идентификатор ресурса в пути.","schema":{"$ref":"#/components/schemas/Id"}}]
-      responses:
-        "200":
-          description: "Успешный ответ."
-          headers:
-            X-Request-ID:
-              "$ref": "#/components/headers/RequestId"
-          content:
-            "application/json":
-              schema:
-                type: "array"
-                items:
-                  "$ref": "#/components/schemas/Block"
-        "400":
-          "$ref": "#/components/responses/Error400"
-        "401":
-          "$ref": "#/components/responses/Error401"
-        "403":
-          "$ref": "#/components/responses/Error403"
-        "404":
-          "$ref": "#/components/responses/Error404"
-        "500":
-          "$ref": "#/components/responses/Error500"
-    post:
-      tags: ["Calendar"]
-      operationId: "createBlock"
-      summary: "Добавление блокировки"
-      description: "Доступ: host, владелец жилья. Период [start_date, end_date) проверяется под блокировкой объекта. Точный дубликат или пересечение с pending либо confirmed даёт 409. Пересечение с другой нетождественной блокировкой допускается."
-      security: [{"bearerAuth":[]}]
-      parameters: [{"name":"id","in":"path","required":true,"description":"Идентификатор ресурса в пути.","schema":{"$ref":"#/components/schemas/Id"}}]
-      requestBody:
-        required: true
-        content:
-          "application/json":
-            schema:
-              "$ref": "#/components/schemas/BlockCreate"
-      responses:
-        "201":
-          description: "Ресурс создан."
-          headers:
-            X-Request-ID:
-              "$ref": "#/components/headers/RequestId"
-          content:
-            "application/json":
-              schema:
-                "$ref": "#/components/schemas/Block"
-        "400":
-          "$ref": "#/components/responses/Error400"
-        "401":
-          "$ref": "#/components/responses/Error401"
-        "403":
-          "$ref": "#/components/responses/Error403"
-        "404":
-          "$ref": "#/components/responses/Error404"
-        "409":
-          "$ref": "#/components/responses/Error409"
-        "500":
-          "$ref": "#/components/responses/Error500"
-  "/properties/{id}/blocks/{block_id}":
-    delete:
-      tags: ["Calendar"]
-      operationId: "deleteBlock"
-      summary: "Удаление блокировки"
-      description: "Доступ: host, владелец жилья. Блокировка должна принадлежать указанному объекту. Удаление выполняется под блокировкой объекта. Остальные пересекающиеся записи продолжают занимать даты."
-      security: [{"bearerAuth":[]}]
-      parameters: [{"name":"id","in":"path","required":true,"description":"Идентификатор ресурса в пути.","schema":{"$ref":"#/components/schemas/Id"}},{"name":"block_id","in":"path","required":true,"description":"Идентификатор блокировки.","schema":{"$ref":"#/components/schemas/Id"}}]
-      responses:
-        "204":
-          description: "Ресурс удалён. Тело ответа отсутствует."
-          headers:
-            X-Request-ID:
-              "$ref": "#/components/headers/RequestId"
-        "400":
-          "$ref": "#/components/responses/Error400"
-        "401":
-          "$ref": "#/components/responses/Error401"
-        "403":
-          "$ref": "#/components/responses/Error403"
-        "404":
-          "$ref": "#/components/responses/Error404"
-        "500":
-          "$ref": "#/components/responses/Error500"
-  "/bookings":
-    get:
-      tags: ["Bookings"]
-      operationId: "listBookings"
-      summary: "Список доступных бронирований"
-      description: "Доступ: guest для своих заявок, host для заявок на своё жильё. Фильтры применяются внутри области доступа пользователя."
-      security: [{"bearerAuth":[]}]
-      parameters: [{"name":"property_id","in":"query","required":false,"description":"Объект жилья.","schema":{"$ref":"#/components/schemas/Id"}},{"name":"status","in":"query","required":false,"description":"Статус записи.","schema":{"type":"string","enum":["pending","confirmed","rejected","cancelled","completed"],"example":"pending"}}]
-      responses:
-        "200":
-          description: "Успешный ответ."
-          headers:
-            X-Request-ID:
-              "$ref": "#/components/headers/RequestId"
-          content:
-            "application/json":
-              schema:
-                type: "array"
-                items:
-                  "$ref": "#/components/schemas/Booking"
-        "400":
-          "$ref": "#/components/responses/Error400"
-        "401":
-          "$ref": "#/components/responses/Error401"
-        "403":
-          "$ref": "#/components/responses/Error403"
-        "500":
-          "$ref": "#/components/responses/Error500"
-    post:
-      tags: ["Bookings"]
-      operationId: "createBooking"
-      summary: "Создание бронирования"
-      description: "Доступ: guest. Под блокировкой объекта проверяются активность, вместимость, даты и занятость. Заезд не раньше текущей даты Europe/Moscow, выезд позже заезда. При пересечении с блокировкой, pending или confirmed возвращается 409. Клиент не передаёт стоимость. Сервер рассчитывает её заново и фиксирует в pending, дальнейшие изменения тарифов сумму не меняют."
-      security: [{"bearerAuth":[]}]
-      requestBody:
-        required: true
-        content:
-          "application/json":
-            schema:
-              "$ref": "#/components/schemas/BookingCreate"
-      responses:
-        "201":
-          description: "Ресурс создан."
-          headers:
-            X-Request-ID:
-              "$ref": "#/components/headers/RequestId"
             Location:
               schema:
                 type: string
-              example: "/api/v1/bookings/42"
+            X-Request-ID: *id001
+        '400':
           content:
-            "application/json":
+            application/json:
               schema:
-                "$ref": "#/components/schemas/Booking"
-        "400":
-          "$ref": "#/components/responses/Error400"
-        "401":
-          "$ref": "#/components/responses/Error401"
-        "403":
-          "$ref": "#/components/responses/Error403"
-        "404":
-          "$ref": "#/components/responses/Error404"
-        "409":
-          "$ref": "#/components/responses/Error409"
-        "500":
-          "$ref": "#/components/responses/Error500"
-  "/bookings/{id}":
-    get:
-      tags: ["Bookings"]
-      operationId: "getBooking"
-      summary: "Просмотр бронирования"
-      description: "Доступ: guest для своих заявок, host для заявок на своё жильё, admin для любых заявок. Чужая запись для guest и host даёт 403."
-      security: [{"bearerAuth":[]}]
-      parameters: [{"name":"id","in":"path","required":true,"description":"Идентификатор ресурса в пути.","schema":{"$ref":"#/components/schemas/Id"}}]
-      responses:
-        "200":
-          description: "Успешный ответ."
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Bad Request
           headers:
-            X-Request-ID:
-              "$ref": "#/components/headers/RequestId"
+            X-Request-ID: *id001
+        '404':
           content:
-            "application/json":
+            application/json:
               schema:
-                "$ref": "#/components/schemas/Booking"
-        "400":
-          "$ref": "#/components/responses/Error400"
-        "401":
-          "$ref": "#/components/responses/Error401"
-        "403":
-          "$ref": "#/components/responses/Error403"
-        "404":
-          "$ref": "#/components/responses/Error404"
-        "500":
-          "$ref": "#/components/responses/Error500"
-    patch:
-      tags: ["Bookings"]
-      operationId: "patchBooking"
-      summary: "Смена статуса бронирования"
-      description: "Гость отменяет своё pending или confirmed до заезда. Хозяин объекта подтверждает pending до окончания периода либо отклоняет pending. Admin может выполнять оба вида операций с соблюдением тех же требований к срокам и статусам. Недопустимый переход даёт 409. completed устанавливает система."
-      security: [{"bearerAuth":[]}]
-      parameters: [{"name":"id","in":"path","required":true,"description":"Идентификатор ресурса в пути.","schema":{"$ref":"#/components/schemas/Id"}}]
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+          headers:
+            X-Request-ID: *id001
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+          headers:
+            X-Request-ID: *id001
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Internal Server Error
+          headers:
+            X-Request-ID: *id001
+        4XX:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Client Error
+          headers:
+            X-Request-ID: *id001
+        '401':
+          headers:
+            WWW-Authenticate:
+              schema:
+                type: string
+            X-Request-ID: *id001
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+          headers:
+            X-Request-ID: *id001
+    get:
+      tags:
+      - Properties
+      summary: List Properties
+      operationId: list_properties_api_v1_properties_get
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Limit
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          default: 0
+          title: Offset
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PropertyResponse'
+                title: Response List Properties Api V1 Properties Get
+          headers:
+            X-Request-ID: *id001
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Bad Request
+          headers:
+            X-Request-ID: *id001
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+          headers:
+            X-Request-ID: *id001
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+          headers:
+            X-Request-ID: *id001
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Internal Server Error
+          headers:
+            X-Request-ID: *id001
+        4XX:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Client Error
+          headers:
+            X-Request-ID: *id001
+  /api/v1/properties/{id}:
+    get:
+      tags:
+      - Properties
+      summary: Get Property
+      operationId: get_property_api_v1_properties__id__get
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          maximum: 9223372036854775807
+          exclusiveMinimum: 0
+          title: Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PropertyResponse'
+          headers:
+            X-Request-ID: *id001
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Bad Request
+          headers:
+            X-Request-ID: *id001
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+          headers:
+            X-Request-ID: *id001
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+          headers:
+            X-Request-ID: *id001
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Internal Server Error
+          headers:
+            X-Request-ID: *id001
+        4XX:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Client Error
+          headers:
+            X-Request-ID: *id001
+    put:
+      tags:
+      - Properties
+      summary: Replace Property
+      operationId: replace_property_api_v1_properties__id__put
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          maximum: 9223372036854775807
+          exclusiveMinimum: 0
+          title: Id
       requestBody:
         required: true
         content:
-          "application/json":
+          application/json:
             schema:
-              "$ref": "#/components/schemas/BookingPatch"
+              $ref: '#/components/schemas/PropertyWrite'
       responses:
-        "200":
-          description: "Успешный ответ."
-          headers:
-            X-Request-ID:
-              "$ref": "#/components/headers/RequestId"
+        '200':
+          description: Successful Response
           content:
-            "application/json":
+            application/json:
               schema:
-                "$ref": "#/components/schemas/Booking"
-        "400":
-          "$ref": "#/components/responses/Error400"
-        "401":
-          "$ref": "#/components/responses/Error401"
-        "403":
-          "$ref": "#/components/responses/Error403"
-        "404":
-          "$ref": "#/components/responses/Error404"
-        "409":
-          "$ref": "#/components/responses/Error409"
-        "500":
-          "$ref": "#/components/responses/Error500"
+                $ref: '#/components/schemas/PropertyResponse'
+          headers:
+            X-Request-ID: *id001
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Bad Request
+          headers:
+            X-Request-ID: *id001
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+          headers:
+            X-Request-ID: *id001
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+          headers:
+            X-Request-ID: *id001
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Internal Server Error
+          headers:
+            X-Request-ID: *id001
+        4XX:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Client Error
+          headers:
+            X-Request-ID: *id001
+        '401':
+          headers:
+            WWW-Authenticate:
+              schema:
+                type: string
+            X-Request-ID: *id001
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+          headers:
+            X-Request-ID: *id001
+    delete:
+      tags:
+      - Properties
+      summary: Delete Property
+      operationId: delete_property_api_v1_properties__id__delete
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          maximum: 9223372036854775807
+          exclusiveMinimum: 0
+          title: Id
+      responses:
+        '204':
+          description: Successful Response
+          headers:
+            X-Request-ID: *id001
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Bad Request
+          headers:
+            X-Request-ID: *id001
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+          headers:
+            X-Request-ID: *id001
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+          headers:
+            X-Request-ID: *id001
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Internal Server Error
+          headers:
+            X-Request-ID: *id001
+        4XX:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Client Error
+          headers:
+            X-Request-ID: *id001
+        '401':
+          headers:
+            WWW-Authenticate:
+              schema:
+                type: string
+            X-Request-ID: *id001
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+          headers:
+            X-Request-ID: *id001
+  /api/v1/bookings:
+    post:
+      tags:
+      - Bookings
+      summary: Create Booking
+      operationId: create_booking_api_v1_bookings_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookingCreate'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          headers:
+            Location:
+              schema:
+                type: string
+            X-Request-ID: *id001
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingResponse'
+        '400':
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-ID: *id001
+        '404':
+          description: Not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-ID: *id001
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-ID: *id001
+        '500':
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-ID: *id001
+        4XX:
+          description: Client Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-ID: *id001
+        '401':
+          description: Unauthorized
+          headers:
+            WWW-Authenticate:
+              schema:
+                type: string
+            X-Request-ID: *id001
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Request-ID: *id001
+      security:
+      - bearerAuth: []
+  /api/v1/bookings/{id}:
+    get:
+      tags:
+      - Bookings
+      summary: Get Booking
+      operationId: get_booking_api_v1_bookings__id__get
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          maximum: 9223372036854775807
+          exclusiveMinimum: 0
+          title: Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingResponse'
+          headers:
+            X-Request-ID: *id001
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Bad Request
+          headers:
+            X-Request-ID: *id001
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+          headers:
+            X-Request-ID: *id001
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+          headers:
+            X-Request-ID: *id001
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Internal Server Error
+          headers:
+            X-Request-ID: *id001
+        4XX:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Client Error
+          headers:
+            X-Request-ID: *id001
+        '401':
+          headers:
+            WWW-Authenticate:
+              schema:
+                type: string
+            X-Request-ID: *id001
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+          headers:
+            X-Request-ID: *id001
+    patch:
+      tags:
+      - Bookings
+      summary: Patch Booking
+      operationId: patch_booking_api_v1_bookings__id__patch
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          maximum: 9223372036854775807
+          exclusiveMinimum: 0
+          title: Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookingPatch'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingResponse'
+          headers:
+            X-Request-ID: *id001
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Bad Request
+          headers:
+            X-Request-ID: *id001
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+          headers:
+            X-Request-ID: *id001
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+          headers:
+            X-Request-ID: *id001
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Internal Server Error
+          headers:
+            X-Request-ID: *id001
+        4XX:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Client Error
+          headers:
+            X-Request-ID: *id001
+        '401':
+          headers:
+            WWW-Authenticate:
+              schema:
+                type: string
+            X-Request-ID: *id001
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+          headers:
+            X-Request-ID: *id001
 components:
-  securitySchemes:
-    bearerAuth:
-      type: "http"
-      scheme: "bearer"
-      bearerFormat: "JWT"
   schemas:
-    HealthResponse:
+    BookingCreate:
+      properties:
+        property_id:
+          type: integer
+          maximum: 9.223372036854776e+18
+          exclusiveMinimum: 0.0
+          title: Property Id
+        check_in:
+          type: string
+          format: date
+          title: Check In
+        check_out:
+          type: string
+          format: date
+          title: Check Out
+        guest_count:
+          type: integer
+          maximum: 2147483647.0
+          exclusiveMinimum: 0.0
+          title: Guest Count
+      additionalProperties: false
       type: object
-      required: ["status", "app_name", "version", "environment", "uptime", "db"]
+      required:
+      - property_id
+      - check_in
+      - check_out
+      - guest_count
+      title: BookingCreate
+    BookingPatch:
       properties:
         status:
           type: string
-          enum: ["pass", "fail"]
-          example: "pass"
-        db:
-          type: string
-          enum: ["up", "down"]
-          example: "up"
-        app_name:
-          type: string
-          example: "StayRent REST API"
-        version:
-          type: string
-          example: "1.0.0"
-        environment:
-          type: string
-          example: "development"
-        uptime:
-          type: number
-          format: double
-          minimum: 0
-          description: "Время работы в секундах по монотонным часам."
-          example: 12.5
-    Id:
-      type: "integer"
-      format: "int64"
-      minimum: 1
-      maximum: 9223372036854775807
-      example: 42
-    Money:
-      type: "number"
-      minimum: 0.01
-      maximum: 9999999999.99
-      multipleOf: 0.01
-      example: 3000
-      description: "Сумма в рублях, положительное значение в пределах numeric(12,2)."
-    ErrorResponse:
-      type: "object"
+          enum:
+          - confirmed
+          - rejected
+          - cancelled
+          title: Status
       additionalProperties: false
-      required: ["error"]
+      type: object
+      required:
+      - status
+      title: BookingPatch
+    BookingResponse:
       properties:
-        error:
-          "$ref": "#/components/schemas/Error"
+        id:
+          type: integer
+          title: Id
+        guest_id:
+          type: integer
+          title: Guest Id
+        property_id:
+          type: integer
+          title: Property Id
+        check_in:
+          type: string
+          format: date
+          title: Check In
+        check_out:
+          type: string
+          format: date
+          title: Check Out
+        guest_count:
+          type: integer
+          title: Guest Count
+        status:
+          type: string
+          title: Status
+        total_price:
+          type: number
+          title: Total Price
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - id
+      - guest_id
+      - property_id
+      - check_in
+      - check_out
+      - guest_count
+      - status
+      - total_price
+      - created_at
+      title: BookingResponse
     Error:
-      type: "object"
-      additionalProperties: false
-      required: ["code","message","requestId","timestamp"]
       properties:
         code:
-          type: "string"
-          enum: ["VALIDATION_ERROR","MALFORMED_JSON","INVALID_INPUT","UNAUTHORIZED","FORBIDDEN","NOT_FOUND","CONFLICT","INTERNAL_ERROR","HTTP_ERROR"]
-          example: "VALIDATION_ERROR"
+          type: string
+          title: Code
         message:
-          type: "string"
-          example: "request validation failed"
-        requestId:
-          type: "string"
-          format: "uuid"
-          example: "4f89ecc9-e32f-41a6-a74c-c34207770dad"
+          type: string
+          title: Message
         details:
-          type: "array"
-          items:
-            "$ref": "#/components/schemas/ErrorDetail"
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/ErrorDetail'
+            type: array
+          - type: 'null'
+          title: Details
+        requestId:
+          type: string
+          format: uuid
+          title: Requestid
         timestamp:
-          type: "string"
-          format: "date-time"
-          example: "2027-01-01T10:00:00Z"
+          type: string
+          format: date-time
+          title: Timestamp
+      type: object
+      required:
+      - code
+      - message
+      - requestId
+      - timestamp
+      title: Error
     ErrorDetail:
-      type: "object"
-      additionalProperties: false
-      required: ["field","issue"]
       properties:
         field:
-          type: "string"
-          example: "base_nightly_price"
+          type: string
+          title: Field
         issue:
-          type: "string"
-          example: "must be greater than zero"
-    RegisterRequest:
-      type: "object"
-      additionalProperties: false
-      required: ["email","password","display_name","role"]
+          type: string
+          title: Issue
+      type: object
+      required:
+      - field
+      - issue
+      title: ErrorDetail
+    ErrorResponse:
       properties:
-        email:
-          type: "string"
-          format: "email"
-          maxLength: 254
-          example: "guest@example.com"
-        password:
-          type: "string"
-          format: "password"
-          minLength: 8
-          maxLength: 128
-          writeOnly: true
-          example: "Demo-password-42"
-        display_name:
-          type: "string"
-          minLength: 1
-          maxLength: 120
-          pattern: '^[^\x00]+$'
-          example: "Анна"
-        role:
-          type: "string"
-          enum: ["guest","host"]
-          example: "guest"
+        error:
+          $ref: '#/components/schemas/Error'
+      type: object
+      required:
+      - error
+      title: ErrorResponse
+    HealthResponse:
+      properties:
+        status:
+          type: string
+          enum:
+          - UP
+          - DOWN
+          title: Status
+        app_name:
+          type: string
+          title: App Name
+        version:
+          type: string
+          title: Version
+        environment:
+          type: string
+          title: Environment
+        uptime:
+          type: number
+          title: Uptime
+        db:
+          type: string
+          enum:
+          - UP
+          - DOWN
+          title: Db
+      type: object
+      required:
+      - status
+      - app_name
+      - version
+      - environment
+      - uptime
+      - db
+      title: HealthResponse
     LoginRequest:
-      type: "object"
-      additionalProperties: false
-      required: ["email","password"]
       properties:
         email:
-          type: "string"
+          type: string
           maxLength: 254
-          example: "guest@example.com"
+          title: Email
         password:
-          type: "string"
-          format: "password"
+          type: string
           maxLength: 128
+          format: password
+          title: Password
           writeOnly: true
-          example: "Demo-password-42"
-    User:
-      type: "object"
       additionalProperties: false
-      required: ["id","email","display_name","role"]
+      type: object
+      required:
+      - email
+      - password
+      title: LoginRequest
+    PropertyResponse:
       properties:
         id:
-          "$ref": "#/components/schemas/Id"
-        email:
-          type: "string"
-          format: "email"
+          type: integer
+          title: Id
+        host_id:
+          type: integer
+          title: Host Id
+        property_type_id:
+          type: integer
+          title: Property Type Id
+        title:
+          type: string
+          title: Title
+        city:
+          type: string
+          title: City
+        address:
+          type: string
+          title: Address
+        max_guests:
+          type: integer
+          title: Max Guests
+        base_nightly_price:
+          type: number
+          title: Base Nightly Price
+        weekend_markup_percent:
+          type: number
+          title: Weekend Markup Percent
+        is_active:
+          type: boolean
+          title: Is Active
+      type: object
+      required:
+      - id
+      - host_id
+      - property_type_id
+      - title
+      - city
+      - address
+      - max_guests
+      - base_nightly_price
+      - weekend_markup_percent
+      - is_active
+      title: PropertyResponse
+    PropertyTypeCreate:
+      properties:
+        name:
+          type: string
+          maxLength: 120
           minLength: 1
-          example: "guest@example.com"
-        display_name:
-          type: "string"
-          example: "Анна"
-        role:
-          type: "string"
-          enum: ["guest","host"]
-          example: "guest"
-    Token:
-      type: "object"
+          pattern: ^[^\x00]+$
+          title: Name
       additionalProperties: false
-      required: ["accessToken"]
+      type: object
+      required:
+      - name
+      title: PropertyTypeCreate
+    PropertyTypeResponse:
+      properties:
+        id:
+          type: integer
+          title: Id
+        name:
+          type: string
+          title: Name
+      type: object
+      required:
+      - id
+      - name
+      title: PropertyTypeResponse
+    PropertyWrite:
+      properties:
+        property_type_id:
+          type: integer
+          maximum: 9.223372036854776e+18
+          exclusiveMinimum: 0.0
+          title: Property Type Id
+        title:
+          type: string
+          maxLength: 200
+          minLength: 1
+          pattern: ^[^\x00]+$
+          title: Title
+        city:
+          type: string
+          maxLength: 120
+          minLength: 1
+          pattern: ^[^\x00]+$
+          title: City
+        address:
+          type: string
+          maxLength: 300
+          minLength: 1
+          pattern: ^[^\x00]+$
+          title: Address
+        max_guests:
+          type: integer
+          maximum: 2147483647.0
+          exclusiveMinimum: 0.0
+          title: Max Guests
+        base_nightly_price:
+          type: number
+          multipleOf: 0.01
+          maximum: 9999999999.99
+          minimum: 0.01
+          title: Base Nightly Price
+        weekend_markup_percent:
+          type: number
+          multipleOf: 0.01
+          maximum: 999.99
+          minimum: 0.0
+          title: Weekend Markup Percent
+        is_active:
+          type: boolean
+          title: Is Active
+      additionalProperties: false
+      type: object
+      required:
+      - property_type_id
+      - title
+      - city
+      - address
+      - max_guests
+      - base_nightly_price
+      - weekend_markup_percent
+      - is_active
+      title: PropertyWrite
+    RegisterRequest:
+      properties:
+        email:
+          type: string
+          maxLength: 254
+          format: email
+          title: Email
+        password:
+          type: string
+          maxLength: 128
+          minLength: 8
+          format: password
+          title: Password
+          writeOnly: true
+        display_name:
+          type: string
+          maxLength: 120
+          minLength: 1
+          pattern: ^[^\x00]+$
+          title: Display Name
+        role:
+          type: string
+          enum:
+          - guest
+          - host
+          title: Role
+      additionalProperties: false
+      type: object
+      required:
+      - email
+      - password
+      - display_name
+      - role
+      title: RegisterRequest
+    TokenResponse:
       properties:
         accessToken:
-          type: "string"
-          example: "demo.jwt.token"
-    PropertyTypeCreate:
-      type: "object"
-      additionalProperties: false
-      required: ["name"]
-      properties:
-        name:
-          type: "string"
-          minLength: 1
-          maxLength: 120
-          pattern: '^[^\x00]+$'
-    PropertyType:
-      type: "object"
-      additionalProperties: false
-      required: ["id","name"]
+          type: string
+          title: Accesstoken
+      type: object
+      required:
+      - accessToken
+      title: TokenResponse
+    UserResponse:
       properties:
         id:
-          "$ref": "#/components/schemas/Id"
-        name:
-          type: "string"
-          example: "Квартира"
-    PropertyCreate:
-      type: "object"
-      additionalProperties: false
-      required: ["property_type_id","title","city","address","max_guests","base_nightly_price","weekend_markup_percent","is_active"]
-      properties:
-        property_type_id:
-          "$ref": "#/components/schemas/Id"
-        title:
-          type: "string"
-          minLength: 1
-          maxLength: 200
-          pattern: '^[^\x00]+$'
-          example: "Квартира у парка"
-        city:
-          type: "string"
-          minLength: 1
-          maxLength: 120
-          pattern: '^[^\x00]+$'
-          example: "Москва"
-        address:
-          type: "string"
-          minLength: 1
-          maxLength: 300
-          pattern: '^[^\x00]+$'
-          example: "Парковая улица, 10"
-        max_guests:
-          type: "integer"
-          minimum: 1
-          maximum: 2147483647
-          example: 2
-        base_nightly_price:
-          "$ref": "#/components/schemas/Money"
-        weekend_markup_percent:
-          type: "number"
-          minimum: 0
-          maximum: 999.99
-          multipleOf: 0.01
-          example: 20
-        is_active:
-          type: "boolean"
-          example: true
-    PropertyPatch:
-      type: "object"
-      additionalProperties: false
-      minProperties: 1
-      properties:
-        property_type_id:
-          "$ref": "#/components/schemas/Id"
-        title:
-          type: "string"
-          minLength: 1
-          example: "Квартира у парка"
-        city:
-          type: "string"
-          minLength: 1
-          example: "Москва"
-        address:
-          type: "string"
-          minLength: 1
-          example: "Парковая улица, 10"
-        max_guests:
-          type: "integer"
-          minimum: 1
-          maximum: 2147483647
-          example: 2
-        base_nightly_price:
-          "$ref": "#/components/schemas/Money"
-        weekend_markup_percent:
-          type: "number"
-          minimum: 0
-          maximum: 999.99
-          multipleOf: 0.01
-          example: 20
-        is_active:
-          type: "boolean"
-          example: true
-    Property:
-      type: "object"
-      additionalProperties: false
-      required: ["id","host_id","property_type_id","title","city","address","max_guests","base_nightly_price","weekend_markup_percent","is_active"]
-      properties:
-        id:
-          "$ref": "#/components/schemas/Id"
-        host_id:
-          "$ref": "#/components/schemas/Id"
-        property_type_id:
-          "$ref": "#/components/schemas/Id"
-        title:
-          type: "string"
-          minLength: 1
-          example: "Квартира у парка"
-        city:
-          type: "string"
-          minLength: 1
-          example: "Москва"
-        address:
-          type: "string"
-          minLength: 1
-          example: "Парковая улица, 10"
-        max_guests:
-          type: "integer"
-          minimum: 1
-          maximum: 2147483647
-          example: 2
-        base_nightly_price:
-          "$ref": "#/components/schemas/Money"
-        weekend_markup_percent:
-          type: "number"
-          minimum: 0
-          maximum: 999.99
-          multipleOf: 0.01
-          example: 20
-        is_active:
-          type: "boolean"
-          example: true
-    Calendar:
-      type: "object"
-      additionalProperties: false
-      required: ["property_id","start_date","end_date","unavailable"]
-      properties:
-        property_id:
-          "$ref": "#/components/schemas/Id"
-        start_date:
-          type: "string"
-          format: "date"
-          example: "2027-01-08"
-        end_date:
-          type: "string"
-          format: "date"
-          example: "2027-01-11"
-        unavailable:
-          type: "array"
-          items:
-            "$ref": "#/components/schemas/DateRange"
-          description: "Недоступные интервалы в пределах запрошенного периода. Сведения о гостях не раскрываются."
-    DateRange:
-      type: "object"
-      additionalProperties: false
-      required: ["start_date","end_date"]
-      properties:
-        start_date:
-          type: "string"
-          format: "date"
-          example: "2027-01-08"
-        end_date:
-          type: "string"
-          format: "date"
-          example: "2027-01-11"
-    Quote:
-      type: "object"
-      additionalProperties: false
-      required: ["property_id","check_in","check_out","guest_count","total_price","currency"]
-      properties:
-        property_id:
-          "$ref": "#/components/schemas/Id"
-        check_in:
-          type: "string"
-          format: "date"
-          example: "2027-01-08"
-        check_out:
-          type: "string"
-          format: "date"
-          example: "2027-01-11"
-        guest_count:
-          type: "integer"
-          minimum: 1
-          maximum: 2147483647
-          example: 2
-        total_price:
-          type: "number"
-          minimum: 0.01
-          maximum: 9999999999.99
-          multipleOf: 0.01
-          example: 10800
-        currency:
-          type: "string"
-          enum: ["RUB"]
-          example: "RUB"
-    PriceOverridePut:
-      type: "object"
-      additionalProperties: false
-      required: ["nightly_price"]
-      properties:
-        nightly_price:
-          "$ref": "#/components/schemas/Money"
-    PriceOverride:
-      type: "object"
-      additionalProperties: false
-      required: ["id","property_id","stay_date","nightly_price"]
-      properties:
-        id:
-          "$ref": "#/components/schemas/Id"
-        property_id:
-          "$ref": "#/components/schemas/Id"
-        stay_date:
-          type: "string"
-          format: "date"
-          example: "2027-01-08"
-        nightly_price:
-          "$ref": "#/components/schemas/Money"
-    BlockCreate:
-      type: "object"
-      additionalProperties: false
-      required: ["start_date","end_date"]
-      properties:
-        start_date:
-          type: "string"
-          format: "date"
-          example: "2027-01-08"
-        end_date:
-          type: "string"
-          format: "date"
-          example: "2027-01-11"
-    Block:
-      type: "object"
-      additionalProperties: false
-      required: ["id","property_id","start_date","end_date"]
-      properties:
-        id:
-          "$ref": "#/components/schemas/Id"
-        property_id:
-          "$ref": "#/components/schemas/Id"
-        start_date:
-          type: "string"
-          format: "date"
-          example: "2027-01-08"
-        end_date:
-          type: "string"
-          format: "date"
-          example: "2027-01-11"
-    BookingCreate:
-      type: "object"
-      additionalProperties: false
-      description: "Даты в формате YYYY-MM-DD. Дата выезда строго позже даты заезда."
-      required: ["property_id","check_in","check_out","guest_count"]
-      properties:
-        property_id:
-          "$ref": "#/components/schemas/Id"
-        check_in:
-          type: "string"
-          format: "date"
-          example: "2027-01-08"
-        check_out:
-          type: "string"
-          format: "date"
-          example: "2027-01-11"
-        guest_count:
-          type: "integer"
-          minimum: 1
-          maximum: 2147483647
-          example: 2
-    BookingPatch:
-      type: "object"
-      additionalProperties: false
-      required: ["status"]
-      properties:
-        status:
-          type: "string"
-          enum: ["confirmed","rejected","cancelled"]
-          example: "cancelled"
-    Booking:
-      type: "object"
-      additionalProperties: false
-      required: ["id","guest_id","property_id","check_in","check_out","guest_count","status","total_price","created_at"]
-      properties:
-        id:
-          "$ref": "#/components/schemas/Id"
-        guest_id:
-          "$ref": "#/components/schemas/Id"
-        property_id:
-          "$ref": "#/components/schemas/Id"
-        check_in:
-          type: "string"
-          format: "date"
-          example: "2027-01-08"
-        check_out:
-          type: "string"
-          format: "date"
-          example: "2027-01-11"
-        guest_count:
-          type: "integer"
-          minimum: 1
-          maximum: 2147483647
-          example: 2
-        status:
-          type: "string"
-          enum: ["pending","confirmed","rejected","cancelled","completed"]
-          example: "pending"
-        total_price:
-          "$ref": "#/components/schemas/Money"
-        created_at:
-          type: "string"
-          format: "date-time"
-          example: "2027-01-01T10:00:00Z"
-  headers:
-    RequestId:
-      description: "UUID запроса. Совпадает с error.requestId при ошибке."
-      schema:
-        type: "string"
-        format: "uuid"
-  responses:
-    Error400:
-      description: "VALIDATION_ERROR для ограничений DTO и параметров; MALFORMED_JSON для синтаксиса, неизвестных полей или типов JSON; INVALID_INPUT для бизнес-правил."
-      headers:
-        X-Request-ID:
-          "$ref": "#/components/headers/RequestId"
-      content:
-        "application/json":
-          schema:
-            "$ref": "#/components/schemas/ErrorResponse"
-    Error401:
-      description: "Требуется действительная аутентификация или неверны учётные данные."
-      headers:
-        X-Request-ID:
-          "$ref": "#/components/headers/RequestId"
-        WWW-Authenticate:
-          schema:
-            type: "string"
-          example: "Bearer"
-      content:
-        "application/json":
-          schema:
-            "$ref": "#/components/schemas/ErrorResponse"
-    Error403:
-      description: "Роль или права владельца не позволяют выполнить операцию."
-      headers:
-        X-Request-ID:
-          "$ref": "#/components/headers/RequestId"
-      content:
-        "application/json":
-          schema:
-            "$ref": "#/components/schemas/ErrorResponse"
-    Error404:
-      description: "NOT_FOUND: ресурс или путь не найден."
-      headers:
-        X-Request-ID:
-          "$ref": "#/components/headers/RequestId"
-      content:
-        "application/json":
-          schema:
-            "$ref": "#/components/schemas/ErrorResponse"
-    Error409:
-      description: "CONFLICT: конфликт с текущим состоянием ресурса."
-      headers:
-        X-Request-ID:
-          "$ref": "#/components/headers/RequestId"
-      content:
-        "application/json":
-          schema:
-            "$ref": "#/components/schemas/ErrorResponse"
-    Error500:
-      description: "INTERNAL_ERROR: общее сообщение без внутренних подробностей."
-      headers:
-        X-Request-ID:
-          "$ref": "#/components/headers/RequestId"
-      content:
-        "application/json":
-          schema:
-            "$ref": "#/components/schemas/ErrorResponse"
+          type: integer
+          title: Id
+        email:
+          type: string
+          title: Email
+        display_name:
+          type: string
+          title: Display Name
+        role:
+          type: string
+          enum:
+          - guest
+          - host
+          title: Role
+      type: object
+      required:
+      - id
+      - email
+      - display_name
+      - role
+      title: UserResponse
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+servers:
+- url: http://127.0.0.1:8000

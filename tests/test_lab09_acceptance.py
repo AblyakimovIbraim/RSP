@@ -10,7 +10,6 @@ from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from argon2 import PasswordHasher
-from dotenv import dotenv_values
 from psycopg import connect
 import pytest
 
@@ -32,7 +31,8 @@ class Scenario:
         except HTTPError as error:
             response = error
         with response:
-            return response.status, response.headers, json.load(response)
+            body = response.read()
+            return response.status, response.headers, json.loads(body) if body else None
 
     def verify_error(self, label, result, status, code):
         actual, headers, body = result
@@ -67,10 +67,10 @@ class Scenario:
 
 
 @pytest.fixture
-def scenario():
+def scenario(test_env):
     if os.environ.get("TEST_DB_NAME") != "stayrent_test" or "LAB09_HTTP_PORT" not in os.environ:
         pytest.skip("Укажите отдельную stayrent_test и LAB09_HTTP_PORT")
-    env = dotenv_values(".env")
+    env = test_env
     base = f"http://127.0.0.1:{int(os.environ['LAB09_HTTP_PORT'])}/api/v1"
     with urlopen(base + "/health", timeout=5) as response:
         assert json.load(response)["environment"] == "test"

@@ -11,16 +11,15 @@ from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from argon2 import PasswordHasher
-from dotenv import dotenv_values
 from psycopg import connect
 import pytest
 
 
 @pytest.fixture
-def scenario(jwt_login):
+def scenario(jwt_login, test_env):
     if os.environ.get("TEST_DB_NAME") != "stayrent_test" or "LAB07_HTTP_PORT" not in os.environ:
         pytest.skip("Укажите отдельную stayrent_test и LAB07_HTTP_PORT")
-    env = dotenv_values(".env")
+    env = test_env
     base = f"http://127.0.0.1:{int(os.environ['LAB07_HTTP_PORT'])}/api/v1"
     with urlopen(f"{base}/health", timeout=5) as response:
         assert json.load(response)["environment"] == "test"
