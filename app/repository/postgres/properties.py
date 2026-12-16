@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 
-from app.domain.models import Property, NewProperty
+from app.domain.models import Property, NewProperty, PropertyType
 from app.domain.errors import ErrNotFound
 from app.repository.postgres.base import PostgresRepository, pagination, required_row
 
@@ -111,6 +111,13 @@ class PostgresPropertyRepository(PostgresRepository):
                 (type_id,),
             )
             return (await required_row(cursor))["found"]
+
+    async def create_type(self, name: str) -> PropertyType:
+        async with self.cursor() as cursor:
+            await cursor.execute(
+                "INSERT INTO property_types (name) VALUES (%s) RETURNING id, name", (name,),
+            )
+            return PropertyType(**await required_row(cursor))
 
     async def special_prices(self, property_id: int, start: date, end: date) -> dict[date, Decimal]:
         async with self.cursor() as cursor:

@@ -13,7 +13,7 @@ from starlette.exceptions import HTTPException
 
 from app.controller.dto import Error, ErrorDetail, ErrorResponse
 from app.domain.errors import (
-    DomainError, ErrAlreadyExists, ErrConflict, ErrForbidden, ErrInvalidInput, ErrNotFound,
+    DomainError, ErrAlreadyExists, ErrConflict, ErrForbidden, ErrInvalidInput, ErrNotFound, ErrUnauthorized,
 )
 
 LOGGER = logging.getLogger("uvicorn.error")
@@ -25,6 +25,18 @@ DOMAIN_STATUS = {
     ErrAlreadyExists: (409, "CONFLICT"),
     ErrConflict: (409, "CONFLICT"),
     ErrForbidden: (403, "FORBIDDEN"),
+    ErrUnauthorized: (401, "UNAUTHORIZED"),
+}
+ERRORS = {
+    400: {"model": ErrorResponse},
+    404: {"model": ErrorResponse},
+    409: {"model": ErrorResponse},
+    500: {"model": ErrorResponse},
+    "4XX": {"model": ErrorResponse},
+}
+ACCESS_ERRORS = {
+    401: {"model": ErrorResponse, "headers": {"WWW-Authenticate": {"schema": {"type": "string"}}}},
+    403: {"model": ErrorResponse},
 }
 MALFORMED_BODY_TYPES = {
     "json_invalid", "extra_forbidden", "json_value_type", "model_attributes_type",
@@ -89,7 +101,8 @@ def install_error_handlers(app: FastAPI, secrets: tuple[str, ...] = ()) -> None:
         status, code = DOMAIN_STATUS.get(type(error), (500, "INTERNAL_ERROR"))
         if status == 500:
             return internal_error(request, error)
-        return error_response(request, status, code, str(error))
+        headers = {"WWW-Authenticate": "Bearer"} if status == 401 else None
+        return error_response(request, status, code, str(error), headers=headers)
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, error: RequestValidationError) -> JSONResponse:
@@ -115,7 +128,7 @@ def install_error_handlers(app: FastAPI, secrets: tuple[str, ...] = ()) -> None:
     async def http_error(request: Request, error: HTTPException) -> JSONResponse:
         if error.status_code >= 500:
             return internal_error(request, error)
-        code = {401: "UNAUTHENTICATED", 403: "FORBIDDEN", 404: "NOT_FOUND"}.get(
+        code = {401: "UNAUTHORIZED", 403: "FORBIDDEN", 404: "NOT_FOUND"}.get(
             error.status_code, "HTTP_ERROR",
         )
         return error_response(request, error.status_code, code, str(error.detail), headers=error.headers)

@@ -4,18 +4,20 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 import json
 import os
+from secrets import token_urlsafe
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
+from argon2 import PasswordHasher
 from dotenv import dotenv_values
 from psycopg import connect
 import pytest
 
 
 @pytest.fixture
-def scenario():
+def scenario(jwt_login):
     if os.environ.get("TEST_DB_NAME") != "stayrent_test" or "LAB07_HTTP_PORT" not in os.environ:
         pytest.skip("Укажите отдельную stayrent_test и LAB07_HTTP_PORT")
     env = dotenv_values(".env")
@@ -27,14 +29,19 @@ def scenario():
         assert db.execute("SELECT current_database()").fetchone() == ("stayrent_test",)
         marker = f"synthetic-lab07-{uuid4().hex}"
         ids = {}
+        tokens = {}
+        password = token_urlsafe(24)
+        password_hash = PasswordHasher().hash(password)
         try:
             for role in ("guest", "host"):
+                email = f"{marker}-{role}@example.com"
                 [ids[role]] = db.execute(
                     "INSERT INTO users (email, password_hash, display_name, role) VALUES (%s, %s, %s, %s) RETURNING id",
-                    (f"{marker}-{role}@example.invalid", "synthetic-placeholder", marker, role),
+                    (email, password_hash, marker, role),
                 ).fetchone()
+                tokens[role] = jwt_login(base, email, password)
             [ids["type"]] = db.execute("INSERT INTO property_types (name) VALUES (%s) RETURNING id", (marker,)).fetchone()
-            yield Scenario(base, db, ids, marker)
+            yield Scenario(base, db, ids, marker, tokens)
         finally:
             if "host" in ids:
                 for query in (
@@ -56,11 +63,12 @@ class Scenario:
     db: object
     ids: dict
     marker: str
+    tokens: dict
 
     def request(self, method, path, *, role=None, data=None):
         headers = {"Content-Type": "application/json"} if data is not None else {}
         if role:
-            headers["X-Study-User"] = str(self.ids[role])
+            headers["Authorization"] = "Bearer " + self.tokens[role]
         request = Request(self.base + path, method=method, headers=headers,
                           data=json.dumps(data).encode() if data is not None else None)
         try:

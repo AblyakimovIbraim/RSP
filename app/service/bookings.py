@@ -81,10 +81,13 @@ class BookingService:
             booking = await repos.bookings.get_by_id(booking_id)
             prop = await repos.properties.get_by_id(booking.property_id)
             self.check_access(booking, prop, actor)
-            if actor.role == "guest":
-                allowed = (status == "cancelled" and booking.status in {"pending", "confirmed"}
-                           and self.today() < booking.check_in)
+            if status == "cancelled":
+                if actor.role not in {"guest", "admin"}:
+                    raise ErrForbidden("Отменить бронирование может гость или администратор")
+                allowed = booking.status in {"pending", "confirmed"} and self.today() < booking.check_in
             else:
+                if actor.role not in {"host", "admin"}:
+                    raise ErrForbidden("Обработать заявку может хозяин или администратор")
                 allowed = booking.status == "pending" and (
                     status == "rejected" or (status == "confirmed" and self.today() < booking.check_out)
                 )
@@ -94,7 +97,7 @@ class BookingService:
 
     @staticmethod
     def check_access(booking: Booking, prop: Property, actor: User) -> None:
-        if (actor.role == "guest" and actor.id == booking.guest_id
+        if (actor.role == "admin" or actor.role == "guest" and actor.id == booking.guest_id
                 or actor.role == "host" and actor.id == prop.host_id):
             return
         raise ErrForbidden("Нет доступа к бронированию")

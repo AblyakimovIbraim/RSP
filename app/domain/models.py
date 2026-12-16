@@ -37,6 +37,11 @@ class Property(NewProperty):
     id: int
 
 
+class PropertyType(DomainRecord):
+    id: int
+    name: str
+
+
 class BookingDraft(DomainRecord):
     property_id: int
     guest_id: int

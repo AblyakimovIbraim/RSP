@@ -104,7 +104,7 @@ $env:TEST_DB_PORT = "55432"
 
 ## ЛР №7. Сервисы недвижимости и бронирования
 
-Доступны CRUD недвижимости и создание, просмотр и смена статуса бронирования. JWT запланирован для ЛР №9. Защищённые учебные маршруты принимают `X-Study-User` с идентификатором синтетического пользователя только при `APP_ENV=test` и `DB_NAME=stayrent_test`.
+ЛР №7 добавила CRUD недвижимости, создание, просмотр и смену статуса бронирования. В текущей версии защищённые маршруты используют JWT, включая тестовый экземпляр API. Актуальный запуск приведён в разделе «ЛР 9».
 
 После подготовки `stayrent_test` по инструкциям ЛР №6 соберите приложение и запустите отдельный экземпляр API. Порт 8007 и имя контейнера должны быть свободны:
 
@@ -148,3 +148,53 @@ Remove-Item Env:LAB08_STOP_DB
 ```
 
 Для `TEST_DB_PORT` используйте порт из `DB_HOST_PORT`. Дождитесь HTTP 200 в проверке health перед запуском pytest. [Отчёт ЛР №8](docs/lab-08.md) содержит результаты и места для снимков.
+
+## ЛР 9. JWT и права доступа
+
+Health-check, регистрация, вход и чтение активной недвижимости общедоступны. После входа передавайте `Authorization: Bearer <accessToken>`. Гость создаёт, просматривает и отменяет собственные бронирования. Хозяин управляет своим жильём и обрабатывает заявки на него. Администратор может создавать типы жилья и управлять чужими ресурсами в рамках правил перехода статусов и удаления. Публичная регистрация принимает роли `guest` и `host`.
+
+Укажите в локальном `.env` случайный `JWT_SECRET` не короче 32 байт и `JWT_TTL` в секундах, например 3600. Следующая команда заменяет заглушку, сохраняя уже заданное значение:
+
+```powershell
+@'
+from pathlib import Path
+from secrets import token_urlsafe
+p = Path(".env")
+lines = p.read_text(encoding="utf-8").splitlines()
+if not any(line.startswith("JWT_SECRET=") for line in lines):
+    lines.append("JWT_SECRET=replace-me")
+if "JWT_SECRET=replace-me" in lines:
+    lines = ["JWT_SECRET=" + token_urlsafe(48) if line == "JWT_SECRET=replace-me" else line for line in lines]
+if not any(line.startswith("JWT_TTL=") for line in lines):
+    lines.append("JWT_TTL=3600")
+p.write_text("\n".join(lines) + "\n", encoding="utf-8")
+'@ | py -3.11 -B -
+docker compose up --build -d
+```
+
+Для запроса к собственному бронированию введите учётные данные уже зарегистрированного пользователя:
+
+```powershell
+$email = Read-Host "Email"
+$password = Read-Host "Пароль" -MaskInput
+$session = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/v1/auth/login -ContentType application/json -Body (@{ email=$email; password=$password } | ConvertTo-Json)
+$bookingId = Read-Host "ID бронирования"
+Invoke-RestMethod -Uri "http://127.0.0.1:8000/api/v1/bookings/$bookingId" -Headers @{ Authorization = "Bearer $($session.accessToken)" }
+```
+
+Для приёмки примените все миграции к подготовленной `stayrent_test` и запустите отдельное приложение на свободном порту 8009:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+docker compose run --rm --no-deps -e DB_NAME=stayrent_test migrate up
+docker compose build app
+docker compose run --rm -d --no-deps --name stayrent-lab09-acceptance -p 127.0.0.1:8009:8000 -e HTTP_PORT=8000 -e APP_ENV=test -e DB_NAME=stayrent_test app
+curl.exe -i http://127.0.0.1:8009/api/v1/health
+$env:TEST_DB_NAME = "stayrent_test"
+$env:TEST_DB_PORT = "55432"
+$env:LAB09_HTTP_PORT = "8009"
+.\.venv\Scripts\python.exe -B -m pytest -vv -s tests/test_auth_http.py tests/test_lab09_acceptance.py
+docker stop stayrent-lab09-acceptance
+```
+
+Подставьте в `TEST_DB_PORT` локальное значение `DB_HOST_PORT`. Для полного регресса до остановки учебного контейнера задайте `LAB07_HTTP_PORT=8009`, `LAB08_HTTP_PORT=8009`, `TEST_API_CONTAINER=stayrent-lab09-acceptance` и запустите pytest на каталоге `tests`. Если допустим краткий перерыв PostgreSQL для регрессионной проверки ЛР №8, задайте также `LAB08_STOP_DB=1`. Приёмка создаёт администратора со случайным паролем только в тестовой БД и удаляет его в конце. [Отчёт ЛР №9](docs/lab-09.md) содержит результаты и места для снимков.

@@ -3,6 +3,7 @@
 from datetime import datetime, timedelta
 import json
 import os
+from secrets import token_urlsafe
 import subprocess
 from time import monotonic, sleep
 from urllib.error import HTTPError, URLError
@@ -10,6 +11,7 @@ from urllib.request import Request, urlopen
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
+from argon2 import PasswordHasher
 from dotenv import dotenv_values
 from psycopg import connect
 import pytest
@@ -19,11 +21,12 @@ class Scenario:
     def __init__(self, base: str) -> None:
         self.base = base
         self.ids = {}
+        self.tokens = {}
 
     def send(self, path, *, data=None, method="GET", raw=None, actor="host"):
         headers = {}
         if actor is not None:
-            headers["X-Study-User"] = str(self.ids[actor])
+            headers["Authorization"] = "Bearer " + self.tokens[actor]
         if data is not None or raw is not None:
             headers["Content-Type"] = "application/json"
         body = json.dumps(data).encode() if data is not None else raw
@@ -57,7 +60,7 @@ class Scenario:
 
 
 @pytest.fixture(scope="module")
-def scenario():
+def scenario(jwt_login):
     if os.environ.get("TEST_DB_NAME") != "stayrent_test" or "LAB08_HTTP_PORT" not in os.environ:
         pytest.skip("Укажите отдельную stayrent_test и LAB08_HTTP_PORT")
     env = dotenv_values(".env")
@@ -66,14 +69,18 @@ def scenario():
     test = Scenario(f"http://127.0.0.1:{int(os.environ['LAB08_HTTP_PORT'])}/api/v1")
     assert test.send("/health", actor=None)[2]["environment"] == "test"
     marker = f"synthetic-lab08-{uuid4().hex}"
+    password = token_urlsafe(24)
+    password_hash = PasswordHasher().hash(password)
     try:
         with connect(**config) as db:
             assert db.execute("SELECT current_database()").fetchone() == ("stayrent_test",)
             for role in ("guest", "host"):
+                email = f"{marker}-{role}@example.com"
                 [test.ids[role]] = db.execute(
                     "INSERT INTO users (email, password_hash, display_name, role) VALUES (%s, %s, %s, %s) RETURNING id",
-                    (f"{marker}-{role}@example.invalid", "synthetic-placeholder", marker, role),
+                    (email, password_hash, marker, role),
                 ).fetchone()
+                test.tokens[role] = jwt_login(test.base, email, password)
             [test.ids["type"]] = db.execute("INSERT INTO property_types (name) VALUES (%s) RETURNING id", (marker,)).fetchone()
         status, _, body = test.send("/properties", method="POST", data=test.property_data())
         assert status == 201
@@ -139,7 +146,7 @@ def test_p9_database_outage(scenario):
     def docker(*args):
         return subprocess.check_output(["docker", *args], stderr=subprocess.STDOUT, text=True, encoding="utf-8").strip()
 
-    container = "stayrent-lab08-acceptance"
+    container = os.environ.get("TEST_API_CONTAINER", "stayrent-lab08-acceptance")
     assert docker("inspect", "-f", '{{ index .Config.Labels "com.docker.compose.service" }}', container) == "app"
     project = docker("inspect", "-f", '{{ index .Config.Labels "com.docker.compose.project" }}', container)
     compose = ("compose", "-p", project)

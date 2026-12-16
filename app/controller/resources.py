@@ -1,47 +1,34 @@
 """HTTP-маршруты недвижимости и бронирования."""
 
+from collections.abc import Awaitable, Callable
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
-from fastapi.security import APIKeyHeader
+from fastapi import APIRouter, Depends, Path, Query, Request, Response
 
-from app.controller.dto import BookingCreate, BookingPatch, BookingResponse, ErrorResponse, PropertyResponse, PropertyWrite
-from app.domain.errors import ErrNotFound
+from app.controller.dto import (
+    BookingCreate, BookingPatch, BookingResponse, PropertyResponse, PropertyTypeCreate,
+    PropertyTypeResponse, PropertyWrite,
+)
+from app.controller.errors import ACCESS_ERRORS, ERRORS
 from app.domain.models import BookingDraft, NewProperty, User
-from app.repository.interfaces import UserRepository
 from app.service.bookings import BookingService
 from app.service.properties import PropertyService
 
 IdPath = Annotated[int, Path(gt=0, le=2**63 - 1)]
-ERRORS = {
-    400: {"model": ErrorResponse},
-    404: {"model": ErrorResponse},
-    409: {"model": ErrorResponse},
-    500: {"model": ErrorResponse},
-    "4XX": {"model": ErrorResponse},
-}
-ACCESS_ERRORS = {401: {"model": ErrorResponse}, 403: {"model": ErrorResponse}}
 CREATED = {201: {"headers": {"Location": {"schema": {"type": "string"}}}}}
-study_header = APIKeyHeader(name="X-Study-User", scheme_name="StudyUser", auto_error=False)
 
 
 def create_resource_router(
-    properties: PropertyService, bookings: BookingService, users: UserRepository, study_mode: bool,
+    properties: PropertyService, bookings: BookingService, current_actor: Callable[..., Awaitable[User]],
 ) -> APIRouter:
     router = APIRouter(prefix="/api/v1", responses=ERRORS)
 
-    async def current_actor(identifier: Annotated[str | None, Depends(study_header)]) -> User:
-        if not study_mode:
-            raise HTTPException(403, "Учебная идентификация отключена")
-        if (identifier is None or not identifier.isascii() or not identifier.isdecimal()
-                or len(identifier) > 19 or not 1 <= int(identifier) <= 2**63 - 1):
-            raise HTTPException(401, "Укажите идентификатор учебного пользователя")
-        try:
-            return await users.get_by_id(int(identifier))
-        except ErrNotFound:
-            raise HTTPException(401, "Учебный пользователь не найден") from None
-
     Actor = Annotated[User, Depends(current_actor)]
+
+    @router.post("/property-types", response_model=PropertyTypeResponse, status_code=201,
+                 responses=ACCESS_ERRORS, tags=["Properties"])
+    async def create_property_type(data: PropertyTypeCreate, actor: Actor):
+        return await properties.create_type(data.name, actor)
 
     @router.post("/properties", response_model=PropertyResponse, status_code=201,
                  responses=ACCESS_ERRORS | CREATED, tags=["Properties"])

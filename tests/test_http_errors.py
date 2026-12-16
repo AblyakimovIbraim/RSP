@@ -1,16 +1,19 @@
 """HTTP-контракт ЛР №8 с заглушками вместо PostgreSQL."""
 
 import logging
+from secrets import token_urlsafe
 from uuid import UUID, uuid4
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 import pytest
 
+from app.controller.auth import create_auth_dependency
 from app.controller.errors import install_error_handlers
 from app.controller.resources import create_resource_router
 from app.domain.errors import ErrNotFound
 from app.domain.models import User
+from app.service.auth import AuthService
 
 PROPERTIES = "/api/v1/properties"
 INPUT = {
@@ -44,8 +47,12 @@ def client(caplog):
     caplog.set_level(logging.INFO, logger="uvicorn.error")
     app = FastAPI()
     install_error_handlers(app, secrets=("demo-db-secret",))
-    app.include_router(create_resource_router(PropertiesStub(), None, UsersStub(), study_mode=True))
-    with TestClient(app, headers={"X-Study-User": "1"}) as http:
+    users = UsersStub()
+    auth = AuthService(users, token_urlsafe(48), 3600)
+    actor = User(id=1, role="host", email="test@example.invalid",
+                 display_name="Хозяин", password_hash="synthetic")
+    app.include_router(create_resource_router(PropertiesStub(), None, create_auth_dependency(auth)))
+    with TestClient(app, headers={"Authorization": "Bearer " + auth.issue_token(actor)}) as http:
         yield http
 
 

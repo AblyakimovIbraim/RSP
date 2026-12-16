@@ -7,7 +7,10 @@ import re
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, ValidationInfo, WithJsonSchema, field_validator
+from pydantic import (
+    BaseModel, BeforeValidator, ConfigDict, EmailStr, Field, SecretStr, ValidationInfo,
+    WithJsonSchema, field_validator,
+)
 from pydantic_core import PydanticCustomError
 
 DbId = Annotated[int, Field(strict=True, gt=0, le=2**63 - 1)]
@@ -46,6 +49,51 @@ Markup = Annotated[
 
 class InputDTO(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
+class RegisterRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: Annotated[EmailStr, Field(max_length=254), BeforeValidator(json_string)]
+    password: Annotated[SecretStr, Field(min_length=8, max_length=128), BeforeValidator(json_string)]
+    display_name: Annotated[str, Field(strict=True, min_length=1, max_length=120, pattern=r"^[^\x00]+$")]
+    role: Annotated[Literal["guest", "host"], BeforeValidator(json_string)]
+
+    @field_validator("display_name", mode="before")
+    @classmethod
+    def normalize_name(cls, value: object) -> str:
+        return json_string(value).strip()
+
+
+class LoginRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: Annotated[str, Field(strict=True, max_length=254)]
+    password: Annotated[SecretStr, Field(max_length=128), BeforeValidator(json_string)]
+
+
+class UserResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    email: str
+    display_name: str
+    role: Literal["guest", "host"]
+
+
+class TokenResponse(BaseModel):
+    accessToken: str
+
+
+class PropertyTypeCreate(InputDTO):
+    name: Annotated[str, Field(strict=True, min_length=1, max_length=120, pattern=r"^[^\x00]+$")]
+
+
+class PropertyTypeResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
 
 
 class PropertyWrite(InputDTO):

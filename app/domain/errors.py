@@ -27,3 +27,7 @@ class ErrStorage(DomainError):
 
 class ErrForbidden(DomainError):
     """Роль или права на запись не позволяют выполнить операцию."""
+
+
+class ErrUnauthorized(DomainError):
+    """Учётные данные или токен не прошли проверку."""

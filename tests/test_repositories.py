@@ -31,7 +31,7 @@ def integration():
             assert await (await conn.execute("SELECT current_database()")).fetchone() == ("stayrent_test",)
             assert await (await conn.execute(
                 "SELECT version, dirty FROM schema_migrations"
-            )).fetchone() == (1, False), "Примените миграции к stayrent_test"
+            )).fetchone() == (2, False), "Примените миграции к stayrent_test"
 
     with asyncio.Runner(loop_factory=asyncio.SelectorEventLoop) as runner:
         database = Database(settings)

@@ -8,7 +8,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Protocol
 
-from app.domain.models import Booking, NewBooking, NewProperty, NewUser, Property, User
+from app.domain.models import Booking, NewBooking, NewProperty, NewUser, Property, PropertyType, User
 
 
 class UserRepository(Protocol):
@@ -28,6 +28,7 @@ class PropertyRepository(Protocol):
     async def lock(self, property_id: int) -> None: ...
     async def list_active(self, limit: int, offset: int) -> list[Property]: ...
     async def type_exists(self, type_id: int) -> bool: ...
+    async def create_type(self, name: str) -> PropertyType: ...
     async def special_prices(self, property_id: int, start: date, end: date) -> dict[date, Decimal]: ...
 
 

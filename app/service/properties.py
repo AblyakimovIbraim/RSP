@@ -1,7 +1,7 @@
 """Бизнес-операции с объектами недвижимости."""
 
 from app.domain.errors import ErrForbidden, ErrInvalidInput, ErrNotFound
-from app.domain.models import NewProperty, Property, User
+from app.domain.models import NewProperty, Property, PropertyType, User
 from app.repository.interfaces import PropertyRepository, Transaction
 
 
@@ -22,7 +22,8 @@ class PropertyService:
         return await self.repository.list_active(limit, offset)
 
     async def create(self, data: NewProperty, actor: User) -> Property:
-        self.check_owner(data.host_id, actor)
+        if actor.role != "host" or actor.id != data.host_id:
+            raise ErrForbidden("Создать жильё может только его хозяин")
         async with self.transaction() as repos:
             if not await repos.properties.type_exists(data.property_type_id):
                 raise ErrNotFound("Тип жилья не найден")
@@ -46,5 +47,10 @@ class PropertyService:
 
     @staticmethod
     def check_owner(host_id: int, actor: User) -> None:
-        if actor.role != "host" or actor.id != host_id:
+        if actor.role != "admin" and (actor.role != "host" or actor.id != host_id):
             raise ErrForbidden("Операция доступна только хозяину объекта")
+
+    async def create_type(self, name: str, actor: User) -> PropertyType:
+        if actor.role != "admin":
+            raise ErrForbidden("Создать тип жилья может только администратор")
+        return await self.repository.create_type(name)

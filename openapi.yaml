@@ -37,7 +37,7 @@ paths:
       tags: ["Auth"]
       operationId: "register"
       summary: "Регистрация"
-      description: "Доступ: Публичный. Email нормализуется, дубликат даёт 409. Пользователь выбирает одну роль. В ответе только данные аккаунта."
+      description: "Доступ: публичный. Email нормализуется, дубликат даёт 409. Разрешены guest и host. В ответе только данные аккаунта."
       security: []
       requestBody:
         required: true
@@ -111,6 +111,38 @@ paths:
                   "$ref": "#/components/schemas/PropertyType"
         "500":
           "$ref": "#/components/responses/Error500"
+    post:
+      tags: ["Properties"]
+      operationId: "createPropertyType"
+      summary: "Создание типа недвижимости"
+      description: "Доступ: только admin."
+      security: [{"bearerAuth":[]}]
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/PropertyTypeCreate"
+      responses:
+        "201":
+          description: "Тип жилья создан."
+          headers:
+            X-Request-ID:
+              "$ref": "#/components/headers/RequestId"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/PropertyType"
+        "400":
+          "$ref": "#/components/responses/Error400"
+        "401":
+          "$ref": "#/components/responses/Error401"
+        "403":
+          "$ref": "#/components/responses/Error403"
+        "409":
+          "$ref": "#/components/responses/Error409"
+        "500":
+          "$ref": "#/components/responses/Error500"
   "/properties":
     get:
       tags: ["Properties"]
@@ -140,8 +172,8 @@ paths:
       tags: ["Properties"]
       operationId: "createProperty"
       summary: "Создание жилья"
-      description: "ЛР №7. Доступ: host. Владелец определяется учебной идентификацией. Несуществующий тип жилья даёт 404."
-      security: [{"StudyUser":[]}]
+      description: "Доступ: host. Владелец определяется по Bearer JWT. Несуществующий тип жилья даёт 404."
+      security: [{"bearerAuth":[]}]
       requestBody:
         required: true
         content:
@@ -200,8 +232,8 @@ paths:
       tags: ["Properties"]
       operationId: "replaceProperty"
       summary: "Полная замена своего жилья"
-      description: "ЛР №7. Хозяин заменяет все редактируемые поля. Владелец сохраняется."
-      security: [{"StudyUser":[]}]
+      description: "Все редактируемые поля заменяет хозяин объекта или admin. Владелец сохраняется."
+      security: [{"bearerAuth":[]}]
       parameters: [{"name":"id","in":"path","required":true,"schema":{"$ref":"#/components/schemas/Id"}}]
       requestBody:
         required: true
@@ -235,8 +267,8 @@ paths:
       tags: ["Properties"]
       operationId: "deleteProperty"
       summary: "Удаление своего жилья"
-      description: "ЛР №7. Удаление выполняет хозяин. Ссылки на объект препятствуют удалению."
-      security: [{"StudyUser":[]}]
+      description: "Удаление выполняет хозяин объекта или admin. Ссылки на объект препятствуют удалению."
+      security: [{"bearerAuth":[]}]
       parameters: [{"name":"id","in":"path","required":true,"schema":{"$ref":"#/components/schemas/Id"}}]
       responses:
         "204":
@@ -261,7 +293,7 @@ paths:
       operationId: "patchProperty"
       summary: "Изменение своего жилья"
       description: "Доступ: host, владелец жилья. Меняются только переданные поля. is_active=false прекращает приём новых заявок и сохраняет существующие. Изменения выполняются под блокировкой объекта."
-      security: [{"BearerAuth":[]}]
+      security: [{"bearerAuth":[]}]
       parameters: [{"name":"id","in":"path","required":true,"description":"Идентификатор ресурса в пути.","schema":{"$ref":"#/components/schemas/Id"}}]
       requestBody:
         required: true
@@ -345,7 +377,7 @@ paths:
       operationId: "putPriceOverride"
       summary: "Установка специальной цены"
       description: "Доступ: host, владелец жилья. Создаёт или полностью заменяет тариф указанной ночи. Цена существующих бронирований сохраняется. Используется блокировка объекта."
-      security: [{"BearerAuth":[]}]
+      security: [{"bearerAuth":[]}]
       parameters: [{"name":"id","in":"path","required":true,"description":"Идентификатор ресурса в пути.","schema":{"$ref":"#/components/schemas/Id"}},{"name":"date","in":"path","required":true,"description":"Дата ночи, ключ тарифа вместе с идентификатором жилья.","schema":{"type":"string","format":"date","example":"2027-01-08"}}]
       requestBody:
         required: true
@@ -387,7 +419,7 @@ paths:
       operationId: "deletePriceOverride"
       summary: "Удаление специальной цены"
       description: "Доступ: host, владелец жилья. Удаляет тариф под блокировкой объекта. Последующие расчёты используют базовый тариф и наценку. Отсутствующий тариф даёт 404."
-      security: [{"BearerAuth":[]}]
+      security: [{"bearerAuth":[]}]
       parameters: [{"name":"id","in":"path","required":true,"description":"Идентификатор ресурса в пути.","schema":{"$ref":"#/components/schemas/Id"}},{"name":"date","in":"path","required":true,"description":"Дата ночи, ключ тарифа вместе с идентификатором жилья.","schema":{"type":"string","format":"date","example":"2027-01-08"}}]
       responses:
         "204":
@@ -411,7 +443,7 @@ paths:
       operationId: "listBlocks"
       summary: "Список блокировок хозяина"
       description: "Доступ: host, владелец жилья. Возвращает блокировки указанного объекта."
-      security: [{"BearerAuth":[]}]
+      security: [{"bearerAuth":[]}]
       parameters: [{"name":"id","in":"path","required":true,"description":"Идентификатор ресурса в пути.","schema":{"$ref":"#/components/schemas/Id"}}]
       responses:
         "200":
@@ -440,7 +472,7 @@ paths:
       operationId: "createBlock"
       summary: "Добавление блокировки"
       description: "Доступ: host, владелец жилья. Период [start_date, end_date) проверяется под блокировкой объекта. Точный дубликат или пересечение с pending либо confirmed даёт 409. Пересечение с другой нетождественной блокировкой допускается."
-      security: [{"BearerAuth":[]}]
+      security: [{"bearerAuth":[]}]
       parameters: [{"name":"id","in":"path","required":true,"description":"Идентификатор ресурса в пути.","schema":{"$ref":"#/components/schemas/Id"}}]
       requestBody:
         required: true
@@ -476,7 +508,7 @@ paths:
       operationId: "deleteBlock"
       summary: "Удаление блокировки"
       description: "Доступ: host, владелец жилья. Блокировка должна принадлежать указанному объекту. Удаление выполняется под блокировкой объекта. Остальные пересекающиеся записи продолжают занимать даты."
-      security: [{"BearerAuth":[]}]
+      security: [{"bearerAuth":[]}]
       parameters: [{"name":"id","in":"path","required":true,"description":"Идентификатор ресурса в пути.","schema":{"$ref":"#/components/schemas/Id"}},{"name":"block_id","in":"path","required":true,"description":"Идентификатор блокировки.","schema":{"$ref":"#/components/schemas/Id"}}]
       responses:
         "204":
@@ -500,7 +532,7 @@ paths:
       operationId: "listBookings"
       summary: "Список доступных бронирований"
       description: "Доступ: guest для своих заявок, host для заявок на своё жильё. Фильтры применяются внутри области доступа пользователя."
-      security: [{"BearerAuth":[]}]
+      security: [{"bearerAuth":[]}]
       parameters: [{"name":"property_id","in":"query","required":false,"description":"Объект жилья.","schema":{"$ref":"#/components/schemas/Id"}},{"name":"status","in":"query","required":false,"description":"Статус записи.","schema":{"type":"string","enum":["pending","confirmed","rejected","cancelled","completed"],"example":"pending"}}]
       responses:
         "200":
@@ -527,7 +559,7 @@ paths:
       operationId: "createBooking"
       summary: "Создание бронирования"
       description: "Доступ: guest. Под блокировкой объекта проверяются активность, вместимость, даты и занятость. Заезд не раньше текущей даты Europe/Moscow, выезд позже заезда. При пересечении с блокировкой, pending или confirmed возвращается 409. Клиент не передаёт стоимость. Сервер рассчитывает её заново и фиксирует в pending, дальнейшие изменения тарифов сумму не меняют."
-      security: [{"StudyUser":[]}]
+      security: [{"bearerAuth":[]}]
       requestBody:
         required: true
         content:
@@ -565,8 +597,8 @@ paths:
       tags: ["Bookings"]
       operationId: "getBooking"
       summary: "Просмотр бронирования"
-      description: "Доступ: guest для своих заявок, host для заявок на своё жильё. Возвращает статус и зафиксированную стоимость. Чужая существующая запись даёт 403."
-      security: [{"StudyUser":[]}]
+      description: "Доступ: guest для своих заявок, host для заявок на своё жильё, admin для любых заявок. Чужая запись для guest и host даёт 403."
+      security: [{"bearerAuth":[]}]
       parameters: [{"name":"id","in":"path","required":true,"description":"Идентификатор ресурса в пути.","schema":{"$ref":"#/components/schemas/Id"}}]
       responses:
         "200":
@@ -592,8 +624,8 @@ paths:
       tags: ["Bookings"]
       operationId: "patchBooking"
       summary: "Смена статуса бронирования"
-      description: "Доступ: guest для своих заявок, host для заявок на своё жильё. Гость отменяет своё pending или confirmed до заезда. Хозяин объекта подтверждает pending до окончания периода либо отклоняет pending. Недопустимый переход даёт 409. completed устанавливает система. Меняется только статус, под блокировкой объекта."
-      security: [{"StudyUser":[]}]
+      description: "Гость отменяет своё pending или confirmed до заезда. Хозяин объекта подтверждает pending до окончания периода либо отклоняет pending. Admin может выполнять оба вида операций с соблюдением тех же требований к срокам и статусам. Недопустимый переход даёт 409. completed устанавливает система."
+      security: [{"bearerAuth":[]}]
       parameters: [{"name":"id","in":"path","required":true,"description":"Идентификатор ресурса в пути.","schema":{"$ref":"#/components/schemas/Id"}}]
       requestBody:
         required: true
@@ -625,12 +657,7 @@ paths:
           "$ref": "#/components/responses/Error500"
 components:
   securitySchemes:
-    StudyUser:
-      type: apiKey
-      in: header
-      name: X-Study-User
-      description: "Синтетический пользователь. Доступно только при APP_ENV=test и DB_NAME=stayrent_test. JWT запланирован для ЛР №9."
-    BearerAuth:
+    bearerAuth:
       type: "http"
       scheme: "bearer"
       bearerFormat: "JWT"
@@ -689,7 +716,7 @@ components:
       properties:
         code:
           type: "string"
-          enum: ["VALIDATION_ERROR","MALFORMED_JSON","INVALID_INPUT","UNAUTHENTICATED","FORBIDDEN","NOT_FOUND","CONFLICT","INTERNAL_ERROR","HTTP_ERROR"]
+          enum: ["VALIDATION_ERROR","MALFORMED_JSON","INVALID_INPUT","UNAUTHORIZED","FORBIDDEN","NOT_FOUND","CONFLICT","INTERNAL_ERROR","HTTP_ERROR"]
           example: "VALIDATION_ERROR"
         message:
           type: "string"
@@ -725,17 +752,20 @@ components:
         email:
           type: "string"
           format: "email"
-          minLength: 1
+          maxLength: 254
           example: "guest@example.com"
         password:
           type: "string"
           format: "password"
-          minLength: 1
+          minLength: 8
+          maxLength: 128
           writeOnly: true
           example: "Demo-password-42"
         display_name:
           type: "string"
           minLength: 1
+          maxLength: 120
+          pattern: '^[^\x00]+$'
           example: "Анна"
         role:
           type: "string"
@@ -748,13 +778,12 @@ components:
       properties:
         email:
           type: "string"
-          format: "email"
-          minLength: 1
+          maxLength: 254
           example: "guest@example.com"
         password:
           type: "string"
           format: "password"
-          minLength: 1
+          maxLength: 128
           writeOnly: true
           example: "Demo-password-42"
     User:
@@ -779,15 +808,21 @@ components:
     Token:
       type: "object"
       additionalProperties: false
-      required: ["access_token","token_type"]
+      required: ["accessToken"]
       properties:
-        access_token:
+        accessToken:
           type: "string"
           example: "demo.jwt.token"
-        token_type:
+    PropertyTypeCreate:
+      type: "object"
+      additionalProperties: false
+      required: ["name"]
+      properties:
+        name:
           type: "string"
-          enum: ["bearer"]
-          example: "bearer"
+          minLength: 1
+          maxLength: 120
+          pattern: '^[^\x00]+$'
     PropertyType:
       type: "object"
       additionalProperties: false
