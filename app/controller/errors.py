@@ -1,49 +1,121 @@
-"""Единый формат ошибок HTTP."""
+"""Классификация ошибок и корреляция ответов с журналом."""
 
 from datetime import datetime, timezone
+import logging
+import re
+import traceback
+from uuid import uuid4
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
-from app.controller.dto import ErrorResponse
+from app.controller.dto import Error, ErrorDetail, ErrorResponse
 from app.domain.errors import (
     DomainError, ErrAlreadyExists, ErrConflict, ErrForbidden, ErrInvalidInput, ErrNotFound,
 )
 
+LOGGER = logging.getLogger("uvicorn.error")
+REQUEST_ID_HEADER = "X-Request-ID"
+REQUEST_ID_DOC = {"schema": {"type": "string", "format": "uuid"}, "description": "Идентификатор запроса."}
 DOMAIN_STATUS = {
     ErrInvalidInput: (400, "INVALID_INPUT"),
     ErrNotFound: (404, "NOT_FOUND"),
-    ErrAlreadyExists: (409, "ALREADY_EXISTS"),
+    ErrAlreadyExists: (409, "CONFLICT"),
     ErrConflict: (409, "CONFLICT"),
     ErrForbidden: (403, "FORBIDDEN"),
 }
+MALFORMED_BODY_TYPES = {
+    "json_invalid", "extra_forbidden", "json_value_type", "model_attributes_type",
+    "model_type", "dict_type", "int_type", "bool_type", "string_type", "list_type",
+}
+CREDENTIAL_URL = re.compile(r"(\b[\w+.-]+://)[^/\s]+?@")
+CREDENTIAL_VALUE = re.compile(
+    r"""(?i)(\b(?:password|passwd|secret|token|api[_-]?key|authorization)\b["']?\s*[:=]\s*)"""
+    r"""(?:"[^"\r\n]*"|'[^'\r\n]*'|(?:Bearer|Basic)\s+\S+|[^,\s;&\]}]+)"""
+)
 
 
-def error_response(status: int, code: str, message: str, headers=None) -> JSONResponse:
-    body = ErrorResponse(code=code, message=message, timestamp=datetime.now(timezone.utc))
-    return JSONResponse(status_code=status, content=body.model_dump(mode="json"), headers=headers)
+def error_response(
+    request: Request, status: int, code: str, message: str,
+    details: list[ErrorDetail] | None = None, headers=None,
+) -> JSONResponse:
+    body = ErrorResponse(error=Error(
+        code=code, message=message, details=details, requestId=request.state.request_id,
+        timestamp=datetime.now(timezone.utc),
+    ))
+    if status < 500:
+        LOGGER.info("requestId=%s status=%s code=%s", request.state.request_id, status, code)
+    return JSONResponse(status_code=status, content=body.model_dump(mode="json", exclude_none=True), headers=headers)
 
 
-def install_error_handlers(app: FastAPI) -> None:
+def install_error_handlers(app: FastAPI, secrets: tuple[str, ...] = ()) -> None:
+    generate_openapi = app.openapi
+
+    def openapi():
+        schema = generate_openapi()
+        for methods in schema["paths"].values():
+            for operation in methods.values():
+                for response in operation.get("responses", {}).values():
+                    response.setdefault("headers", {})[REQUEST_ID_HEADER] = REQUEST_ID_DOC
+        return schema
+
+    app.openapi = openapi
+
+    def internal_error(request: Request, error: Exception) -> JSONResponse:
+        stack = "".join(traceback.TracebackException.from_exception(error).format())
+        authorization = request.headers.get("Authorization", "")
+        for secret in (*secrets, authorization, authorization.partition(" ")[2]):
+            if secret:
+                stack = stack.replace(secret, "[redacted]")
+        stack = CREDENTIAL_URL.sub(r"\1[redacted]@", stack)
+        stack = CREDENTIAL_VALUE.sub(r"\1[redacted]", stack)
+        LOGGER.error("requestId=%s status=500 code=INTERNAL_ERROR\n%s", request.state.request_id, stack.rstrip())
+        return error_response(request, 500, "INTERNAL_ERROR", "internal server error")
+
+    @app.middleware("http")
+    async def identify_request(request: Request, call_next):
+        request.state.request_id = uuid4()
+        try:
+            response = await call_next(request)
+        except Exception as error:
+            response = internal_error(request, error)
+        response.headers[REQUEST_ID_HEADER] = str(request.state.request_id)
+        return response
+
     @app.exception_handler(DomainError)
-    async def domain_error(_request: Request, error: DomainError) -> JSONResponse:
+    async def domain_error(request: Request, error: DomainError) -> JSONResponse:
         status, code = DOMAIN_STATUS.get(type(error), (500, "INTERNAL_ERROR"))
-        message = str(error) if status != 500 else "Внутренняя ошибка сервера"
-        return error_response(status, code, message)
+        if status == 500:
+            return internal_error(request, error)
+        return error_response(request, status, code, str(error))
 
     @app.exception_handler(RequestValidationError)
-    async def validation_error(_request: Request, _error: RequestValidationError) -> JSONResponse:
-        return error_response(400, "INVALID_INPUT", "Некорректные данные запроса")
+    async def validation_error(request: Request, error: RequestValidationError) -> JSONResponse:
+        failures = error.errors()
+        malformed = any(
+            entry["loc"] and entry["loc"][0] == "body" and entry["type"] in MALFORMED_BODY_TYPES
+            for entry in failures
+        )
+        if (not malformed and any(entry["loc"] == ("body",) and entry["type"] == "missing" for entry in failures)
+                and (await request.body()).strip() == b"null"):
+            malformed = True
+
+        details = []
+        for entry in failures:
+            source, *path = entry["loc"]
+            field = ".".join(map(str, path)) if path and entry["type"] != "json_invalid" else source
+            details.append(ErrorDetail(field=field, issue=entry["msg"]))
+        code = "MALFORMED_JSON" if malformed else "VALIDATION_ERROR"
+        message = "malformed JSON request" if malformed else "request validation failed"
+        return error_response(request, 400, code, message, details)
 
     @app.exception_handler(HTTPException)
-    async def http_error(_request: Request, error: HTTPException) -> JSONResponse:
+    async def http_error(request: Request, error: HTTPException) -> JSONResponse:
+        if error.status_code >= 500:
+            return internal_error(request, error)
         code = {401: "UNAUTHENTICATED", 403: "FORBIDDEN", 404: "NOT_FOUND"}.get(
             error.status_code, "HTTP_ERROR",
         )
-        return error_response(error.status_code, code, str(error.detail), error.headers)
-
-    @app.exception_handler(Exception)
-    async def unexpected_error(_request: Request, _error: Exception) -> JSONResponse:
-        return error_response(500, "INTERNAL_ERROR", "Внутренняя ошибка сервера")
+        return error_response(request, error.status_code, code, str(error.detail), headers=error.headers)

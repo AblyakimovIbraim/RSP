@@ -70,7 +70,9 @@ class Scenario:
         with response:
             raw = response.read()
             if response.status >= 400:
-                assert set(json.loads(raw)) == {"code", "message", "timestamp"}
+                error = json.loads(raw)["error"]
+                assert {"code", "message", "timestamp", "requestId"} <= error.keys()
+                assert error["requestId"] == response.headers["X-Request-ID"]
             return response.status, response.headers, json.loads(raw) if raw else None
 
     def property_data(self):

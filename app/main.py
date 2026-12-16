@@ -31,7 +31,7 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title=settings.app_name, version=settings.version, lifespan=lifespan)
-install_error_handlers(app)
+install_error_handlers(app, secrets=(settings.db_password,))
 app.state.repositories = unit_of_work.repositories
 app.state.booking_service = BookingService(unit_of_work.transaction)
 app.include_router(create_health_router(HealthService(settings, database.is_available)))

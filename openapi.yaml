@@ -16,12 +16,18 @@ paths:
       responses:
         "200":
           description: "Приложение и PostgreSQL доступны: status=pass, db=up."
+          headers:
+            X-Request-ID:
+              "$ref": "#/components/headers/RequestId"
           content:
             "application/json":
               schema:
                 "$ref": "#/components/schemas/HealthResponse"
         "503":
           description: "PostgreSQL недоступна: status=fail, db=down."
+          headers:
+            X-Request-ID:
+              "$ref": "#/components/headers/RequestId"
           content:
             "application/json":
               schema:
@@ -42,6 +48,9 @@ paths:
       responses:
         "201":
           description: "Ресурс создан."
+          headers:
+            X-Request-ID:
+              "$ref": "#/components/headers/RequestId"
           content:
             "application/json":
               schema:
@@ -68,6 +77,9 @@ paths:
       responses:
         "200":
           description: "Успешный ответ."
+          headers:
+            X-Request-ID:
+              "$ref": "#/components/headers/RequestId"
           content:
             "application/json":
               schema:
@@ -88,6 +100,9 @@ paths:
       responses:
         "200":
           description: "Успешный ответ."
+          headers:
+            X-Request-ID:
+              "$ref": "#/components/headers/RequestId"
           content:
             "application/json":
               schema:
@@ -108,6 +123,9 @@ paths:
       responses:
         "200":
           description: "Успешный ответ."
+          headers:
+            X-Request-ID:
+              "$ref": "#/components/headers/RequestId"
           content:
             "application/json":
               schema:
@@ -134,6 +152,8 @@ paths:
         "201":
           description: "Ресурс создан."
           headers:
+            X-Request-ID:
+              "$ref": "#/components/headers/RequestId"
             Location:
               schema:
                 type: string
@@ -163,6 +183,9 @@ paths:
       responses:
         "200":
           description: "Успешный ответ."
+          headers:
+            X-Request-ID:
+              "$ref": "#/components/headers/RequestId"
           content:
             "application/json":
               schema:
@@ -189,6 +212,9 @@ paths:
       responses:
         "200":
           description: "Жильё обновлено."
+          headers:
+            X-Request-ID:
+              "$ref": "#/components/headers/RequestId"
           content:
             application/json:
               schema:
@@ -215,6 +241,9 @@ paths:
       responses:
         "204":
           description: "Жильё удалено. Тело ответа отсутствует."
+          headers:
+            X-Request-ID:
+              "$ref": "#/components/headers/RequestId"
         "400":
           "$ref": "#/components/responses/Error400"
         "401":
@@ -243,6 +272,9 @@ paths:
       responses:
         "200":
           description: "Успешный ответ."
+          headers:
+            X-Request-ID:
+              "$ref": "#/components/headers/RequestId"
           content:
             "application/json":
               schema:
@@ -268,6 +300,9 @@ paths:
       responses:
         "200":
           description: "Успешный ответ."
+          headers:
+            X-Request-ID:
+              "$ref": "#/components/headers/RequestId"
           content:
             "application/json":
               schema:
@@ -289,6 +324,9 @@ paths:
       responses:
         "200":
           description: "Успешный ответ."
+          headers:
+            X-Request-ID:
+              "$ref": "#/components/headers/RequestId"
           content:
             "application/json":
               schema:
@@ -318,12 +356,18 @@ paths:
       responses:
         "200":
           description: "Существующий тариф заменён."
+          headers:
+            X-Request-ID:
+              "$ref": "#/components/headers/RequestId"
           content:
             "application/json":
               schema:
                 "$ref": "#/components/schemas/PriceOverride"
         "201":
           description: "Тариф создан."
+          headers:
+            X-Request-ID:
+              "$ref": "#/components/headers/RequestId"
           content:
             "application/json":
               schema:
@@ -348,6 +392,9 @@ paths:
       responses:
         "204":
           description: "Ресурс удалён. Тело ответа отсутствует."
+          headers:
+            X-Request-ID:
+              "$ref": "#/components/headers/RequestId"
         "400":
           "$ref": "#/components/responses/Error400"
         "401":
@@ -369,6 +416,9 @@ paths:
       responses:
         "200":
           description: "Успешный ответ."
+          headers:
+            X-Request-ID:
+              "$ref": "#/components/headers/RequestId"
           content:
             "application/json":
               schema:
@@ -401,6 +451,9 @@ paths:
       responses:
         "201":
           description: "Ресурс создан."
+          headers:
+            X-Request-ID:
+              "$ref": "#/components/headers/RequestId"
           content:
             "application/json":
               schema:
@@ -428,6 +481,9 @@ paths:
       responses:
         "204":
           description: "Ресурс удалён. Тело ответа отсутствует."
+          headers:
+            X-Request-ID:
+              "$ref": "#/components/headers/RequestId"
         "400":
           "$ref": "#/components/responses/Error400"
         "401":
@@ -449,6 +505,9 @@ paths:
       responses:
         "200":
           description: "Успешный ответ."
+          headers:
+            X-Request-ID:
+              "$ref": "#/components/headers/RequestId"
           content:
             "application/json":
               schema:
@@ -479,6 +538,8 @@ paths:
         "201":
           description: "Ресурс создан."
           headers:
+            X-Request-ID:
+              "$ref": "#/components/headers/RequestId"
             Location:
               schema:
                 type: string
@@ -510,6 +571,9 @@ paths:
       responses:
         "200":
           description: "Успешный ответ."
+          headers:
+            X-Request-ID:
+              "$ref": "#/components/headers/RequestId"
           content:
             "application/json":
               schema:
@@ -540,6 +604,9 @@ paths:
       responses:
         "200":
           description: "Успешный ответ."
+          headers:
+            X-Request-ID:
+              "$ref": "#/components/headers/RequestId"
           content:
             "application/json":
               schema:
@@ -611,18 +678,45 @@ components:
     ErrorResponse:
       type: "object"
       additionalProperties: false
-      required: ["code","message","timestamp"]
+      required: ["error"]
+      properties:
+        error:
+          "$ref": "#/components/schemas/Error"
+    Error:
+      type: "object"
+      additionalProperties: false
+      required: ["code","message","requestId","timestamp"]
       properties:
         code:
           type: "string"
-          example: "DATES_UNAVAILABLE"
+          enum: ["VALIDATION_ERROR","MALFORMED_JSON","INVALID_INPUT","UNAUTHENTICATED","FORBIDDEN","NOT_FOUND","CONFLICT","INTERNAL_ERROR","HTTP_ERROR"]
+          example: "VALIDATION_ERROR"
         message:
           type: "string"
-          example: "Выбранные даты недоступны"
+          example: "request validation failed"
+        requestId:
+          type: "string"
+          format: "uuid"
+          example: "4f89ecc9-e32f-41a6-a74c-c34207770dad"
+        details:
+          type: "array"
+          items:
+            "$ref": "#/components/schemas/ErrorDetail"
         timestamp:
           type: "string"
           format: "date-time"
           example: "2027-01-01T10:00:00Z"
+    ErrorDetail:
+      type: "object"
+      additionalProperties: false
+      required: ["field","issue"]
+      properties:
+        field:
+          type: "string"
+          example: "base_nightly_price"
+        issue:
+          type: "string"
+          example: "must be greater than zero"
     RegisterRequest:
       type: "object"
       additionalProperties: false
@@ -714,14 +808,20 @@ components:
         title:
           type: "string"
           minLength: 1
+          maxLength: 200
+          pattern: '^[^\x00]+$'
           example: "Квартира у парка"
         city:
           type: "string"
           minLength: 1
+          maxLength: 120
+          pattern: '^[^\x00]+$'
           example: "Москва"
         address:
           type: "string"
           minLength: 1
+          maxLength: 300
+          pattern: '^[^\x00]+$'
           example: "Парковая улица, 10"
         max_guests:
           type: "integer"
@@ -931,6 +1031,7 @@ components:
     BookingCreate:
       type: "object"
       additionalProperties: false
+      description: "Даты в формате YYYY-MM-DD. Дата выезда строго позже даты заезда."
       required: ["property_id","check_in","check_out","guest_count"]
       properties:
         property_id:
@@ -991,9 +1092,18 @@ components:
           type: "string"
           format: "date-time"
           example: "2027-01-01T10:00:00Z"
+  headers:
+    RequestId:
+      description: "UUID запроса. Совпадает с error.requestId при ошибке."
+      schema:
+        type: "string"
+        format: "uuid"
   responses:
     Error400:
-      description: "Некорректные данные или параметры."
+      description: "VALIDATION_ERROR для ограничений DTO и параметров; MALFORMED_JSON для синтаксиса, неизвестных полей или типов JSON; INVALID_INPUT для бизнес-правил."
+      headers:
+        X-Request-ID:
+          "$ref": "#/components/headers/RequestId"
       content:
         "application/json":
           schema:
@@ -1001,6 +1111,8 @@ components:
     Error401:
       description: "Требуется действительная аутентификация или неверны учётные данные."
       headers:
+        X-Request-ID:
+          "$ref": "#/components/headers/RequestId"
         WWW-Authenticate:
           schema:
             type: "string"
@@ -1011,24 +1123,36 @@ components:
             "$ref": "#/components/schemas/ErrorResponse"
     Error403:
       description: "Роль или права владельца не позволяют выполнить операцию."
+      headers:
+        X-Request-ID:
+          "$ref": "#/components/headers/RequestId"
       content:
         "application/json":
           schema:
             "$ref": "#/components/schemas/ErrorResponse"
     Error404:
-      description: "Ресурс не найден."
+      description: "NOT_FOUND: ресурс или путь не найден."
+      headers:
+        X-Request-ID:
+          "$ref": "#/components/headers/RequestId"
       content:
         "application/json":
           schema:
             "$ref": "#/components/schemas/ErrorResponse"
     Error409:
-      description: "Конфликт с текущим состоянием ресурса."
+      description: "CONFLICT: конфликт с текущим состоянием ресурса."
+      headers:
+        X-Request-ID:
+          "$ref": "#/components/headers/RequestId"
       content:
         "application/json":
           schema:
             "$ref": "#/components/schemas/ErrorResponse"
     Error500:
-      description: "Внутренняя ошибка сервера."
+      description: "INTERNAL_ERROR: общее сообщение без внутренних подробностей."
+      headers:
+        X-Request-ID:
+          "$ref": "#/components/headers/RequestId"
       content:
         "application/json":
           schema:

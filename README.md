@@ -119,3 +119,32 @@ docker stop stayrent-lab07-acceptance
 ```
 
 Для `TEST_DB_PORT` используйте значение `DB_HOST_PORT` из локального `.env`. Тесты создают и удаляют собственные синтетические записи. Снимок запуска с результатами можно вставить в [отчёт ЛР №7](docs/lab-07.md).
+
+## ЛР 8. Валидация и единый формат ошибок
+
+Ошибки возвращаются объектом `error` с полями `code`, `message`, `requestId` и `timestamp`. Для ошибок входных данных добавляется список `details` с полями `field` и `issue`. UUID в `requestId` совпадает с заголовком `X-Request-ID` и записью журнала. Некорректный JSON, неизвестные поля и неверные типы JSON дают `400 MALFORMED_JSON`, нарушения ограничений DTO и параметров — `400 VALIDATION_ERROR`, бизнес-ограничений — `400 INVALID_INPUT`.
+
+Модульные HTTP-тесты работают без PostgreSQL:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -B -m pytest -vv tests/test_http_errors.py
+```
+
+Для приёмки подготовьте `stayrent_test` по инструкциям ЛР №6. Затем запустите учебный экземпляр API и выполните команды ниже. П9 временно останавливает сервис `db` проекта Compose и запускает его обратно. Выполняйте этот сценарий, когда допустим краткий перерыв в работе базы.
+
+```powershell
+docker compose build app
+docker compose run --rm -d --no-deps --name stayrent-lab08-acceptance -p 127.0.0.1:8008:8000 -e HTTP_PORT=8000 -e APP_ENV=test -e DB_NAME=stayrent_test app
+curl.exe -i http://127.0.0.1:8008/api/v1/health
+$env:TEST_DB_NAME = "stayrent_test"
+$env:TEST_DB_PORT = "55432"
+$env:LAB07_HTTP_PORT = "8008"
+$env:LAB08_HTTP_PORT = "8008"
+$env:LAB08_STOP_DB = "1"
+.\.venv\Scripts\python.exe -B -m pytest -vv -s tests/test_http_errors.py tests/test_services.py tests/test_repositories.py tests/test_lab07_acceptance.py tests/test_lab08_acceptance.py
+docker stop stayrent-lab08-acceptance
+Remove-Item Env:LAB08_STOP_DB
+```
+
+Для `TEST_DB_PORT` используйте порт из `DB_HOST_PORT`. Дождитесь HTTP 200 в проверке health перед запуском pytest. [Отчёт ЛР №8](docs/lab-08.md) содержит результаты и места для снимков.
